@@ -21,14 +21,26 @@ jobs:
         with:
           node-version: 22
 
+      # Minified + max compression, to keep the download small. Only files the bot needs at runtime.
       - name: Create release ZIP
         run: |
-          zip -r bot.zip . \
-            -x ".git/*" \
-            -x ".github/*" \
-            -x "types/*" \
-            -x "jsconfig.json" \
-            -x ".releaserc.json"
+          build="$RUNNER_TEMP/bot"
+          mkdir -p "$build"
+          git ls-files -z -- . \
+            ':!.github' ':!types' ':!.releaserc.json' ':!.gitignore' ':!README.md' ':!jsconfig.json' \
+            | xargs -0 cp --parents -t "$build"
+          cd "$build"
+
+          npm install --global --silent terser
+          # Every .js except run.js: update_run.js copies it over the user's own macro, which stays readable.
+          # Top-level names are not mangled (scripts share globals); bare_returns: main.js returns at top level.
+          find . -name '*.js' ! -path './run.js' -print0 \
+            | xargs -0 -P 4 -I{} terser {} --ecma 2020 --parse bare_returns --compress --mangle -o {}
+          # Fail the release rather than ship a broken file (node --check accepts top-level return).
+          find . -name '*.js' -print0 | xargs -0 -n 1 node --check
+
+          zip -9 -r -q "$GITHUB_WORKSPACE/bot.zip" .
+          ls -l "$GITHUB_WORKSPACE/bot.zip"
 
       # Config, including attaching bot.zip, is in .releaserc.json. The zip is only uploaded when a
       # release is actually made, and as part of creating it.

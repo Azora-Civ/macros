@@ -1,7 +1,8 @@
 const { Event } = require("./lib/util")
 
-globalThis.debug ??= false;
-globalThis.do_discord_pings ??= true;
+// Global used throughout the bot; set in-game with /bot config debug <true/false>.
+const config = require("./lib/config.js")
+globalThis.debug = config.get("debug");
 
 /**
  * @typedef {Object} Bot

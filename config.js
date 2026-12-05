@@ -27,4 +27,10 @@ module.exports = [
         type: "boolean",
         default: false,
     },
+    {
+        name: "do_discord_pings",
+        description: "Send Discord pings through the AzoraFarms group chat. Only works for registered Azorans.",
+        type: "boolean",
+        default: true,
+    },
 ]

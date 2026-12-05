@@ -3,22 +3,23 @@
  * Source: https://github.com/Azora-Civ/macros
  * Author(s): borito185
  *
- * This file updates itself to the latest version. Only the Settings block below is kept as you set it.
+ * This file updates itself to the latest version. Settings are set in-game: see /bot help config.
  */
-
-// ===== Settings =====
-debug = true;
-do_discord_pings = true; // only for registered Azorans
-// ===== Settings =====
 
 update_from_source("Azora-Civ/macros")
 start("main.js")
 
 
+/** A dev checkout (this file sits next to the bot's own files) runs as-is; otherwise run the installed release. */
+function is_dev_checkout() {
+    const self = context.getCtx().getFile().toPath()
+    return ["main.js", "update_run.js"].every(f => self.resolveSibling(f).toFile().exists())
+}
+
 function get_path() {
     const Paths = Java.type("java.nio.file.Paths");
-    return debug
-        ? Paths.get(".")
+    return is_dev_checkout()
+        ? context.getCtx().getFile().toPath().toAbsolutePath().getParent().normalize()
         : Paths.get("config", "jsMacros", "cache", "azora").toAbsolutePath().normalize()
 }
 
@@ -89,7 +90,7 @@ function unpack(zip, dir, strip_root) {
 }
 
 function update_from_source(repo) {
-    if (debug) return
+    if (is_dev_checkout()) return
 
     // Don't replace the files of a bot that is running from them (this press will pause or stop it).
     // Key must match RUNNING_KEY in lib/manage.js.
