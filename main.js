@@ -32,6 +32,7 @@ if (bot.manage.is_already_running()) {
 
 bot.manage.set_is_running(true)
 try {
+    require("./update_run.js")()
     bot.manage.load_commands()
     require("./scripts/mappings")()
 }

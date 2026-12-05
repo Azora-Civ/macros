@@ -27,20 +27,11 @@ jobs:
             -x ".git/*" \
             -x ".github/*" \
             -x "types/*" \
-            -x "jsconfig.json"
+            -x "jsconfig.json" \
+            -x ".releaserc.json"
 
-      - run: >
-          npx --yes semantic-release
-          --branches main
-          --tag-format 'v${version}'
-          --plugins
-          @semantic-release/commit-analyzer
-          @semantic-release/release-notes-generator
-          @semantic-release/github
+      # Config, including attaching bot.zip, is in .releaserc.json. The zip is only uploaded when a
+      # release is actually made, and as part of creating it.
+      - run: npx --yes semantic-release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Upload release ZIP
-        run: gh release upload "$(git describe --tags --abbrev=0)" bot.zip --clobber
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

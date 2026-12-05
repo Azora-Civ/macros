@@ -46,7 +46,7 @@ module.exports = function register(builder) {
             try {
                 const def = config.definition(String(ctx.getArg("name")))
                 if (def.type === "boolean") suggestions.suggest("true").suggest("false")
-                suggestions.suggest(String(def.default))
+                else suggestions.suggest(String(def.default))
             } catch { /* unknown name: nothing to suggest */ }
         }))
         .executes(handle(ctx => {
