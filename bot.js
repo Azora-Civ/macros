@@ -23,6 +23,7 @@ globalThis.do_discord_pings ??= true;
  * @property {typeof import("./lib/manage")} manage
  * @property {typeof import("./lib/parse")} parse
  * @property {typeof import("./lib/menu")} menu
+ * @property {typeof import("./lib/config")} config
  */
 
 let player = Player.getPlayer()
@@ -76,6 +77,7 @@ const libs = [
     "manage",
     "parse",
     "menu",
+    "config",
 ]
 
 for (const lib of libs) {

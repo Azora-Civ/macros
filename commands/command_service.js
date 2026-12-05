@@ -63,6 +63,8 @@ for (const cmd of cmds) {
         .or(1)
 }
 
+require("./config.js")(builder)
+
 builder("help")
     .executes(JavaWrapper.methodToJava(ctx => {
         Chat.log("These are commands of Azora Macros. Use /bot help <cmd> to check what that specific command does.")

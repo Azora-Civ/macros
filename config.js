@@ -1,0 +1,30 @@
+/*
+ * Config variable definitions.
+ *
+ * Each entry is settable in-game with `/bot config <name> <value>` and readable from
+ * commands and macros with `bot.config.get("<name>")`.
+ *
+ * Fields:
+ *   name        - identifier, lowercase letters / digits / underscores (e.g. "home_group")
+ *   description - shown by `/bot help config <name>`
+ *   type        - "boolean" | "int" | "number" | "string"
+ *   default     - value used when the user has not set one (must match `type`)
+ *
+ * Values the user sets are stored outside the bot folder, so they survive restarts and updates.
+ * Changing a default here only affects users who never set that variable themselves.
+ * Removing a variable keeps its stored value, so re-adding it later restores the user's value.
+ */
+module.exports = [
+    // {
+    //     name: "example_delay",
+    //     description: "Ticks to wait between actions.",
+    //     type: "int",
+    //     default: 10,
+    // },
+    {
+        name: "debug",
+        description: "Turns on developer mode. HIGHLY DISRECOMMENDED.",
+        type: "boolean",
+        default: false,
+    },
+]
