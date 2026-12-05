@@ -33,4 +33,10 @@ module.exports = [
         type: "boolean",
         default: true,
     },
+    {
+        name: "prevent_logout",
+        description: "Stay logged in when a script finishes or fails, instead of logging out, so you don't have to queue again. Sends a Discord alert instead.",
+        type: "boolean",
+        default: false,
+    },
 ]
