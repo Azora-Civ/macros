@@ -15,6 +15,9 @@ const cmds = [
     require("./debug/measure"),
     require("./debug/copy_pos"),
     require("./mass_enchant"),
+    require("./build/item_collect"),
+    require("./build/melon_bed"),
+    require("./build/tree_farm"),
 ]
 
 const root = cmd_manager.createCommandBuilder("bot")

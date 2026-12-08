@@ -1,5 +1,6 @@
 ﻿mappings = [
     require("./badlands_complex/oak"),
+    require("./badlands_complex/obby"),
 
     require("./dark_forest_complex/dark_oak"),
     require("./dark_forest_complex/jungle"),
