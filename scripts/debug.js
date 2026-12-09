@@ -3,6 +3,7 @@
 module.exports = {
     getName() { return null; },
     shouldRun() { return debug; },
+    shouldLogout: false,
     run
 }
 

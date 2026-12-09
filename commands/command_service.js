@@ -1,10 +1,12 @@
-﻿JsMacros.assertEvent(event, "Service")
+JsMacros.assertEvent(event, "Service")
 JsMacros.waitForEvent("Tick");
 
 GlobalVars.putBoolean("commands_quit", false)
 
 const cmd_manager = Chat.getCommandManager()
-cmd_manager.unregisterCommand("bot")
+try {
+    cmd_manager.unregisterCommand("bot")
+} catch (e) { }
 
 const cmds = [
     require("./auto_mine.js"),

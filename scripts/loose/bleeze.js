@@ -9,5 +9,6 @@ module.exports = {
 
     // getName() { return null; }
     // shouldRun() { return false; }
+    shouldLogout: false, // stays online waiting for the bleeze
     run: require("../../utils/bleeze_wait.js")
 }

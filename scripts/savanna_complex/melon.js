@@ -2,6 +2,7 @@
 
 module.exports = {
     ...positional(vec(8995, 70, 2530), "Savanna Melon"),
+    shouldLogout: false,
 
     run() {
         bot.item.empty(0)

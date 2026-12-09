@@ -19,9 +19,15 @@ module.exports = function () {
         if (mapping.shouldRun()) {
             const name = mapping.getName()
 
+            // The outer start/finish makes the script's own bot.finish() nested, so it never logs out:
+            // the logout happens here, after the finished message, if the script allows it.
+            bot.start(null, null)
+
             if (name) Chat.say(`/g AzoraFarms started: ${name}`)
             mapping.run()
             if (name) Chat.say(`/g AzoraFarms finished: ${name}`)
+
+            bot.finish(mapping.shouldLogout !== false)
 
             return true
         }

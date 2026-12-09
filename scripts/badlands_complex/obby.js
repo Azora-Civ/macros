@@ -1,8 +1,9 @@
-﻿const {} = require("./script_def")
+﻿const {} = require("./../script_def")
 
 module.exports = {
     // getName() { return null; }
-    // shouldRun() { return false; }
+    shouldRun() { return false; },
+    shouldLogout: false,
     run
 }
 
