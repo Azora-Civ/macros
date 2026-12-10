@@ -39,4 +39,16 @@ module.exports = [
         type: "boolean",
         default: false,
     },
+    {
+        name: "tree_do_mine",
+        description: "Tree farms: mine the grown trees. Turn off to only plant saplings.",
+        type: "boolean",
+        default: true,
+    },
+    {
+        name: "tree_do_plant",
+        description: "Tree farms: plant saplings after mining. Turn off to only mine.",
+        type: "boolean",
+        default: true,
+    },
 ]

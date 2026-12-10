@@ -25,6 +25,7 @@ globalThis.debug = config.get("debug");
  * @property {typeof import("./lib/parse")} parse
  * @property {typeof import("./lib/menu")} menu
  * @property {typeof import("./lib/config")} config
+ * @property {typeof import("./lib/inventory")} inventory
  */
 
 let player = Player.getPlayer()
@@ -79,6 +80,7 @@ const libs = [
     "parse",
     "menu",
     "config",
+    "inventory",
 ]
 
 for (const lib of libs) {

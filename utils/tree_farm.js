@@ -1,71 +1,58 @@
-﻿module.exports = function (
+﻿/*
+ * Harvests and replants a grid of trees, using the implementation that fits `wood`:
+ *   "acacia"   -> utils/tree_farms/acacia.js
+ *   "dark_oak" -> utils/tree_farms/dark_oak.js (2x2 trees)
+ *   anything else (oak, birch, jungle, ...) -> utils/tree_farms/regular.js
+ *
+ * Whether to mine and/or plant is set with the config variables tree_do_mine and tree_do_plant.
+ *
+ * offset: distance between trees. Either a number (same in both directions) or a vector2
+ *   ({x, y} or [x, y]): x is the spacing along a row (row_dir), y the spacing between rows (col_dir).
+ * mine_time: millis spent mining a regular tree. Ignored by acacia and dark oak.
+ */
+const implementations = {
+    regular: require("./tree_farms/regular"),
+    acacia: require("./tree_farms/acacia"),
+    dark_oak: require("./tree_farms/dark_oak"),
+}
+
+module.exports = function (
     row_dir=bot.dir.NORTH,
     col_dir=bot.dir.WEST,
     rows=10,
     cols=10,
     offset=5,
-    do_mine=true,
-    mine_time = 2000,
-    do_plant=true,
+    mine_time=2000,
     wood="oak"
 ) {
-    const log = bot.item.of(wood+"_log")
-    const leaves = bot.item.of(wood+"_leaves")
-    const stick = bot.item.of("stick")
-    const apple = bot.item.of("apple")
-    const drops = [stick, apple]
+    const implementation = implementations[wood] ?? implementations.regular
 
-    const reverse_row_dir = bot.dir.turn_back(row_dir)
-    const reverse_col_dir = bot.dir.turn_back(col_dir)
-
-    let do_tree = dir => bot.action.complex.do_tree(dir, offset, {
-        do_mine: do_mine,
-        mine_time: mine_time,
-        do_plant: do_plant,
-        increment_progress: true,
-        tool: bot.item.axe(),
-        wood: wood
+    implementation({
+        row_dir,
+        col_dir,
+        rows,
+        cols,
+        offset: to_offset(offset),
+        mine_time: mine_time ?? 2000,
+        wood,
+        do_mine: bot.config.get("tree_do_mine"),
+        do_plant: bot.config.get("tree_do_plant"),
     })
-
-    if (wood === "acacia") {
-        do_tree = bot.action.complex.do_acacia_tree(
-            offset, bot.item.axe(), do_mine, do_plant
-        )
-    }
-
-    function do_row(initial_dir, dir, is_last=false) {
-        do_tree(initial_dir)
-        for (let i = 0; i < cols-1; i++) {
-            do_tree(dir)
-        }
-
-        // drop all
-        bot.look.towards(bot.dir.turn_back(dir)-15, 0)
-        drops.forEach(bot.item.drop_all_of)
-        if (!is_last) {
-            bot.item.drop_most_of(leaves)
-            bot.item.drop_most_of(log)
-        } else {
-            bot.item.drop_most_of(leaves)
-            bot.item.drop_all_of(log)
-        }
-    }
-
-    bot.start(rows * cols, false)
-    bot.check.hold_min_height(true)
-
-    for (let i = 0; i < rows; i++) {
-        const initial_dir = i === 0 ? row_dir : col_dir
-        const dir = i % 2 === 0 ? row_dir : reverse_row_dir
-        const is_last = i === (rows-1)
-
-        do_row(initial_dir, dir, is_last)
-    }
-
-    bot.action.move_mine(reverse_col_dir, offset*(rows-1), true, 0)
-    bot.action.move_mine(reverse_row_dir, (rows % 2 === 0 ? 1 : cols) * offset, true, 0)
-
-    bot.finish()
 }
 
+function to_offset(offset) {
+    let x, y
+    if (typeof offset === "number") {
+        x = y = offset
+    } else if (Array.isArray(offset)) {
+        [x, y] = offset
+    } else {
+        x = offset?.x
+        y = offset?.y
+    }
 
+    if (typeof x !== "number" || typeof y !== "number") {
+        throw new Error(`Invalid tree farm offset ${JSON.stringify(offset)}: use a number, {x, y} or [x, y]`)
+    }
+    return { x, y }
+}
