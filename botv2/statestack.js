@@ -72,7 +72,7 @@ const access = {
     },
 }
 
-class StateStack {
+module.exports = class StateStack {
     constructor() {
         /** @type {Map<any, any>[]} bottom first; the bottom layer is never popped */
         this.layers = [new Map()]
@@ -120,5 +120,3 @@ class StateStack {
         return Object.fromEntries(visible(this.layers))
     }
 }
-
-module.exports = StateStack
