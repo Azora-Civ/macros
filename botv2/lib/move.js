@@ -142,7 +142,13 @@ class Steer extends DecoratorNode {
  */
 class Within extends ConditionNode {
     constructor(box) {
-        super(() => !!Player.getPlayer() && resolve(box).contains(vec.player()))
+        super(() => {
+            if (!Player.getPlayer()) return false
+            const b = resolve(box)
+            const inside = b.contains(vec.player())
+            ui.mark_box(b, inside) // debug drawing
+            return inside
+        })
     }
 }
 
