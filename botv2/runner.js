@@ -8,10 +8,14 @@
  * When the run ends, the root is halted and the actions run once more with
  * runner.running = false, so they can let go of everything.
  *
- *   require("./runner")   // also loads the nodes and lib/_init.js; `runner` is a global
+ *   require("./botv2/runner")   // also loads the nodes and the libraries; all are globals
  *   const status = runner.run(new SequenceNode(...))
+ *
+ * nodes.js is load()ed as a plain script rather than required, so everything it declares at the
+ * top level is a global (and the editor sees that). require caches this file, so it all loads
+ * once per run.
  */
-require("./nodes") // the node classes and Status, as globals
+load(__dirname + "/nodes.js")
 
 const runner = {
     /** Functions run after every tick, and once more after the run ends. */
@@ -29,7 +33,7 @@ const runner = {
         try {
             while (!runner.stopping) {
                 status = root.tick()
-                run_actions()
+                runner.run_actions()
                 if (status !== Status.RUNNING) break
                 Time.sleep(1)
             }
@@ -40,10 +44,15 @@ const runner = {
         } finally {
             root.halt()
             runner.running = false
-            run_actions() // let go of everything
+            runner.run_actions() // let go of everything
         }
 
         return status
+    },
+
+    /** Call every action once. */
+    run_actions() {
+        for (const action of runner.actions) action()
     },
 
     /** End the run after the current pass. */
@@ -52,10 +61,7 @@ const runner = {
     },
 }
 
-function run_actions() {
-    for (const action of runner.actions) action()
-}
-
+/** @type {typeof runner} */
 globalThis.runner = runner
 require("./lib/_init") // the libraries; after `runner` exists, so they can add their actions
 

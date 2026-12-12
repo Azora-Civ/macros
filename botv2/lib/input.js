@@ -8,32 +8,32 @@
  * The keys (FORWARD, BACKWARD, ...) are globals.
  */
 
-const KEYS = {
-    FORWARD: "key.forward",
-    BACKWARD: "key.back",
-    LEFT: "key.left",
-    RIGHT: "key.right",
-    JUMP: "key.jump",
-    SNEAK: "key.sneak",
-    SPRINT: "key.sprint",
-    ATTACK: "key.attack",
-    USE: "key.use",
-}
-Object.assign(globalThis, KEYS)
+globalThis.FORWARD = "key.forward"
+globalThis.BACKWARD = "key.back"
+globalThis.LEFT = "key.left"
+globalThis.RIGHT = "key.right"
+globalThis.JUMP = "key.jump"
+globalThis.SNEAK = "key.sneak"
+globalThis.SPRINT = "key.sprint"
+globalThis.ATTACK = "key.attack"
+globalThis.USE = "key.use"
 
 /** The keys wanted during this tick; emptied by the action. */
 let wanted = new Set()
 /** The keys currently pressed in the game. */
 let pressed = new Set()
 
+/** Hold `keys` after this tick. For nodes that decide their keys themselves (e.g. lib/move.js). */
+function want(...keys) {
+    for (const key of keys) wanted.add(key)
+}
+
 /** Holds `keys` while its child runs: new Hold(KEY, KEY, ..., child). */
 class Hold extends DecoratorNode {
     constructor(...keys_and_child) {
         const child = keys_and_child.pop()
         const keys = keys_and_child
-        super(() => {
-            for (const key of keys) wanted.add(key)
-        }, child)
+        super(() => want(...keys), child)
     }
 }
 
@@ -56,4 +56,5 @@ runner.actions.push(apply)
 
 module.exports = {
     Hold,
+    want,
 }

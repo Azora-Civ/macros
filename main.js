@@ -1,14 +1,25 @@
-require("./bot.js")
-
 const runner = require("./botv2/runner")
-runner.run(
+const tree = new ReactiveSequenceNode(
+    // checked every tick: stop everything when not in a world
+    new world.StayJoined(world.current_world()),
+
     new SequenceNode(
-        new ActionNode(() => {
-            Chat.log("Hello world!")
-        }),
-        new input.Hold(FORWARD, new wait.Ticks(20)),
-        new ActionNode(() => {
-            Chat.log("I waited!")
-        }),
-    )
+        // start from the block we stand on
+        new move.Here(),
+
+        // walk a square, looking where we walk
+        new look.Towards( direction.SOUTH, 90,
+            new SequenceNode(
+                new move.Dir(direction.NORTH, 3),
+                new move.Dir(direction.EAST, 3),
+                new move.Dir(direction.SOUTH, 3),
+                new move.Dir(direction.WEST, 3),
+            ),
+        ),
+    ),
 )
+
+
+const status = runner.run(tree)
+Time.sleep(10000)
+Chat.log(status === Status.SUCCESS ? "§a[demo] done" : "§c[demo] stopped or failed")

@@ -230,21 +230,3 @@ class ReactiveSelectorNode extends ReactiveCompositeNode {
         super(children, Status.FAILURE)
     }
 }
-
-const nodes = {
-    Status,
-    BaseNode,
-    ActionNode,
-    ConditionNode,
-    DecoratorNode,
-    InvertNode,
-    CompositeNode,
-    ReactiveCompositeNode,
-    SequenceNode,
-    SelectorNode,
-    ReactiveSequenceNode,
-    ReactiveSelectorNode,
-}
-
-Object.assign(globalThis, nodes)
-module.exports = nodes  // only for the editor: botv2/globals.d.ts reads the types from here

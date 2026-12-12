@@ -14,16 +14,9 @@
  *   direction.relative_to(origin, direction.SOUTH, 3, -1, 2) // from any other position
  *   direction.local(direction.SOUTH, 3, -1, 2)              // just the offset, without an origin
  */
-const DIRECTIONS = {
+const direction = {
     SOUTH: 0, SOUTHWEST: 45, WEST: 90, NORTHWEST: 135,
     NORTH: -180, NORTHEAST: -135, EAST: -90, SOUTHEAST: -45,
-}
-
-/** Removes floating-point dust like 1.2e-16, so cardinal directions give clean vectors. */
-const clean = (n) => Math.round(n * 1e9) / 1e9
-
-const direction = {
-    ...DIRECTIONS,
 
     /** The same direction within -180..180. */
     normalize(dir) { return ((((dir + 180) % 360) + 360) % 360) - 180 },
@@ -44,6 +37,8 @@ const direction = {
     /** A unit vector pointing that way (flat: y = 0). */
     to_vec(dir) {
         const yaw = dir * Math.PI / 180
+        // round off floating-point dust like 1.2e-16, so cardinal directions give clean vectors
+        const clean = (n) => Math.round(n * 1e9) / 1e9
         return vec(clean(-Math.sin(yaw)), 0, clean(Math.cos(yaw)))
     },
     /** The direction a vector points in (its height is ignored). */

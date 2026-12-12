@@ -58,11 +58,60 @@ class Vec {
     toString() { return `(${this.x}, ${this.y}, ${this.z})` }
 }
 
+/**
+ * A box of whole blocks, both corners included. Positions inside a block count as that block,
+ * so a player standing at y 64.9 is at block y 64.
+ *
+ *   vec.box(a, b)            all blocks between two corners (in any order)
+ *   vec.box(a)               just the block at a
+ *   vec.box.around(pos, 2)   a 5x5x5 cube around the block at pos
+ */
+class Box {
+    constructor(a, b = a) {
+        a = vec.from(a).floor()
+        b = vec.from(b).floor()
+        this.min = new Vec(Math.min(a.x, b.x), Math.min(a.y, b.y), Math.min(a.z, b.z))
+        this.max = new Vec(Math.max(a.x, b.x), Math.max(a.y, b.y), Math.max(a.z, b.z))
+    }
+
+    /** Whether the block `pos` is in lies inside this box. */
+    contains(pos) {
+        const p = vec.from(pos).floor()
+        return p.x >= this.min.x && p.x <= this.max.x
+            && p.y >= this.min.y && p.y <= this.max.y
+            && p.z >= this.min.z && p.z <= this.max.z
+    }
+
+    /** A box `n` blocks bigger on every side (smaller with a negative n). */
+    expand(n) {
+        const d = new Vec(n, n, n)
+        return new Box(this.min.sub(d), this.max.add(d))
+    }
+
+    /** How many blocks it spans along each axis. */
+    size() { return this.max.sub(this.min).add(new Vec(1, 1, 1)) }
+    /** The point in the middle of the box. */
+    center() { return this.min.add(this.size().scale(0.5)) }
+
+    toString() { return `[${this.min} .. ${this.max}]` }
+}
+
 function vec(x = 0, y = 0, z = 0) {
     return new Vec(x, y, z)
 }
 
 vec.Vec = Vec
+vec.Box = Box
+
+/** The blocks between corners `a` and `b`, both included; just the block at `a` without `b`. */
+vec.box = function (a, b = a) {
+    return new Box(a, b)
+}
+
+/** The blocks within `radius` blocks of the block at `pos`: a cube 2 * radius + 1 wide. */
+vec.box.around = function (pos, radius) {
+    return new Box(pos).expand(radius)
+}
 
 /** A Vec from anything with x/y/z fields or getX()/getY()/getZ() (jsMacros positions, block positions). */
 vec.from = function (o) {

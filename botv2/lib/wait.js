@@ -1,4 +1,4 @@
-﻿class Millis extends ActionNode {
+class Millis extends ActionNode {
     constructor(ms) {
         super();
         this.ms = ms
@@ -25,10 +25,13 @@ class Ticks extends ActionNode {
         const listener = JsMacros.on("Tick", JavaWrapper.methodToJava(() => {
             state.ticks++
         }))
-        while (state.ticks <= this.n){
-            yield
+        try {
+            while (state.ticks <= this.n){
+                yield
+            }
+        } finally {
+            JsMacros.off("Tick", listener)
         }
-        JsMacros.off("Tick", listener)
     }
 }
 
