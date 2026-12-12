@@ -50,9 +50,57 @@ class StayJoined extends SelectorNode {
     }
 }
 
+/** How long CivMC's /logout takes before it's safe to disconnect. */
+const LOGOUT_MS = 10_500
+
+/**
+ * Leaves the server safely: on CivMC with /logout, waiting out its timer (no keys are held
+ * meanwhile, which would cancel it), then disconnects. Succeeds right away when not joined.
+ */
+class Leave extends ActionNode {
+    *run() {
+        if (!World.isWorldLoaded()) return
+
+        if (current_world() === CIVMC) {
+            Chat.say("/logout")
+            const until = Time.time() + LOGOUT_MS
+            while (Time.time() < until && World.isWorldLoaded()) yield
+        }
+
+        if (World.isWorldLoaded()) Client.disconnect()
+    }
+}
+
+/**
+ * For bad states the bot can't fix by itself, but you can: pings you with `reason`, logs out
+ * (unless logout is false), and pauses the runner. When you resume, it succeeds, and the tree
+ * carries on from here (a StayJoined higher up rejoins if needed).
+ *
+ *   new SelectorNode(job, new world.AskForHelp("Stuck at the farm"))
+ */
+class AskForHelp extends ActionNode {
+    constructor(reason, { logout = true } = {}) {
+        super()
+        this.reason = reason
+        this.logout = logout
+    }
+
+    *run() {
+        logger.alert(this.reason)
+
+        if (this.logout) yield* new Leave().run()
+
+        runner.pause(true)
+        yield // the next tick comes after you resume
+        logger.info("§a[bot] resumed")
+    }
+}
+
 module.exports = {
     current_world,
     LoggedIn,
     Join,
     StayJoined,
+    Leave,
+    AskForHelp,
 }

@@ -4,9 +4,9 @@ class Millis extends ActionNode {
         this.ms = ms
     }
     *run() {
-        const now = Time.time()
+        const now = runner.time()
         const deadline = now + this.ms
-        while (deadline > Time.time()) {
+        while (deadline > runner.time()) {
             yield
         }
     }

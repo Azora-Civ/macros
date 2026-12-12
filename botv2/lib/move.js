@@ -84,17 +84,17 @@ class To extends ActionNode {
         current = target
 
         let last_pos = vec.player()
-        let last_time = Time.time()
+        let last_time = runner.time()
 
         try {
             while (!reached(target, this.eps)) {
                 steer(target, this.eps, this.diagonal)
 
-                if (this.stuck_ms && Time.time() - last_time >= this.stuck_ms) {
+                if (this.stuck_ms && runner.time() - last_time >= this.stuck_ms) {
                     const pos = vec.player()
                     if (pos.distance(last_pos) < 0.1) throw new Error(`Stuck on the way to ${target}`)
                     last_pos = pos
-                    last_time = Time.time()
+                    last_time = runner.time()
                 }
 
                 yield

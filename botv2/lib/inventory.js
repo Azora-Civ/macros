@@ -77,8 +77,8 @@ function has(list, sections = PLAYER) {
 
 /** Wait `ms` milliseconds. Use with yield*. */
 function* pause(ms = ACTION_MS) {
-    const until = Time.time() + ms
-    while (Time.time() < until) yield
+    const until = runner.time() + ms
+    while (runner.time() < until) yield
 }
 
 /** Condition: carries everything on `list`. */
@@ -165,9 +165,9 @@ class MoveTo extends ActionNode {
                 open().click(source)
             }
 
-            const deadline = Time.time() + 1000
+            const deadline = runner.time() + 1000
             while (!this.wanted.matches(open().getSlot(target))) {
-                if (Time.time() > deadline) throw new Error(`${this.wanted} didn't arrive in ${this.scope} slot ${this.index}`)
+                if (runner.time() > deadline) throw new Error(`${this.wanted} didn't arrive in ${this.scope} slot ${this.index}`)
                 yield
             }
         }

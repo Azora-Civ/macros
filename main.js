@@ -1,4 +1,9 @@
 const runner = require("./botv2/runner")
+
+// check global
+if (runner. .is_paused()) {
+
+}
 const tree = new ReactiveSequenceNode(
     // checked every tick: stop everything when not in a world
     new world.StayJoined(world.current_world()),

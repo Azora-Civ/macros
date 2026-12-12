@@ -181,6 +181,8 @@ function draw_world() {
 // ---- The action ----
 
 function apply() {
+    // while paused nothing is ticked, so this is the only line; the move target stays drawn
+    if (runner.running && runner.is_paused()) line("§6PAUSED")
     draw_panel()
     lines = []
     draw_world()
