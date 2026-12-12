@@ -8,10 +8,10 @@
  * When the run ends, the root is halted and the actions run once more with
  * runner.running = false, so they can let go of everything.
  *
- *   const runner = require("./runner")
+ *   require("./runner")   // also loads the nodes and lib/_init.js; `runner` is a global
  *   const status = runner.run(new SequenceNode(...))
  */
-const { Status } = require("./nodes")
+require("./nodes") // the node classes and Status, as globals
 
 const runner = {
     /** Functions run after every tick, and once more after the run ends. */
@@ -55,5 +55,8 @@ const runner = {
 function run_actions() {
     for (const action of runner.actions) action()
 }
+
+globalThis.runner = runner
+require("./lib/_init") // the libraries; after `runner` exists, so they can add their actions
 
 module.exports = runner

@@ -8,5 +8,5 @@ module.exports = {
 }
 
 function run() {
-    bot.logger.info("It works!")
+
 }

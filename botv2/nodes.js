@@ -13,29 +13,49 @@ class BaseNode {
 }
 
 /**
- * Runs the generator run(): each yield is RUNNING for one tick.
+ * Runs a generator function: each yield is RUNNING for one tick.
  * Returning nothing counts as SUCCESS; return a Status to choose. A throw counts as FAILURE.
+ * A plain (non-generator) function works too: it runs once and finishes in the same tick.
+ *
+ *   new ActionNode(function* () { while (!done()) yield })
+ *   new ActionNode(() => move.here())
+ *
+ * Inside the function, `this` is the node. Subclasses can override *run() instead.
  */
 class ActionNode extends BaseNode {
     error = null
-    constructor() {
-        super();
+
+    constructor(run = null) {
+        super()
+        if (run) this.run = run
     }
 
     *run() {
         throw new Error("Not implemented")
     }
 
-    tick() {
-        this.generator ??= this.run()
+    get name() {
+        return this.run.name || this.constructor.name
+    }
 
+    tick() {
         let result
         try {
+            if (!this.generator) {
+                const started = this.run()
+
+                // a plain function: finished in this tick
+                if (typeof started?.next !== "function")
+                    return started ?? Status.SUCCESS
+
+                this.generator = started
+            }
+
             result = this.generator.next()
         } catch (e) {
             this.generator = null
             this.error = e
-            Chat.log(`§c[bot] ${this.constructor.name} failed: ${e.message}`)
+            Chat.log(`§c[bot] ${this.name} failed: ${e.message}`)
             return Status.FAILURE
         }
 
@@ -62,6 +82,47 @@ class ConditionNode extends BaseNode {
         return this.predicate()
             ? Status.SUCCESS
             : Status.FAILURE
+    }
+}
+
+/**
+ * Calls `fn` every tick, then ticks its child and returns the child's status.
+ *
+ *   new DecoratorNode(() => input.sneak(), new ActionNode(...))
+ */
+class DecoratorNode extends BaseNode {
+    constructor(fn, child) {
+        super()
+        this.fn = fn
+        this.child = child
+    }
+
+    tick() {
+        this.fn()
+        return this.child.tick()
+    }
+
+    halt() {
+        this.child.halt()
+    }
+}
+
+/** Swaps its child's SUCCESS and FAILURE; RUNNING stays RUNNING. */
+class InvertNode extends BaseNode {
+    constructor(child) {
+        super()
+        this.child = child
+    }
+
+    tick() {
+        const status = this.child.tick()
+        if (status === Status.SUCCESS) return Status.FAILURE
+        if (status === Status.FAILURE) return Status.SUCCESS
+        return status
+    }
+
+    halt() {
+        this.child.halt()
     }
 }
 
@@ -170,11 +231,13 @@ class ReactiveSelectorNode extends ReactiveCompositeNode {
     }
 }
 
-module.exports = {
+const nodes = {
     Status,
     BaseNode,
     ActionNode,
     ConditionNode,
+    DecoratorNode,
+    InvertNode,
     CompositeNode,
     ReactiveCompositeNode,
     SequenceNode,
@@ -182,3 +245,6 @@ module.exports = {
     ReactiveSequenceNode,
     ReactiveSelectorNode,
 }
+
+Object.assign(globalThis, nodes)
+module.exports = nodes  // only for the editor: botv2/globals.d.ts reads the types from here
