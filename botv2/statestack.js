@@ -16,7 +16,7 @@
  *   s.get("sneak")   // false
  *
  * Keys can also be used as properties: s.sneak = true, s["sneak"], delete s.sneak, "sneak" in s,
- * {...s}. Names the stack itself uses (push, pop, get, set, delete, has, layers, to_object,
+ * {...s}. Names the stack itself uses (push, pop, pop_to, get, set, delete, has, layers, to_object,
  * and Object built-ins like toString) can't be set this way; use set()/get() for those.
  */
 
@@ -91,6 +91,15 @@ module.exports = class StateStack {
             throw new Error("StateStack: nothing to pop")
         }
         this.layers.pop()
+        return this
+    }
+
+    /** Pop layers until `depth` are left (layers.length before a push() gives the depth to return to). */
+    pop_to(depth) {
+        if (depth < 1 || depth > this.layers.length) {
+            throw new Error(`StateStack: can't pop to ${depth}, have ${this.layers.length} layers`)
+        }
+        this.layers.length = depth
         return this
     }
 
