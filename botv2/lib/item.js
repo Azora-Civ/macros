@@ -1,2 +1,281 @@
-module.exports = {
+/*
+ * Describing items, and lists of how much of them you want.
+ *
+ * A description matches item stacks. Each method returns a new description, so a base
+ * description can be shared:
+ *
+ *   item("axe")                              any item whose id contains "axe"
+ *   item("diamond_axe").enchant("efficiency", 5).durability(10)
+ *   item("cobblestone").compacted()          compacted (lore "Compacted Item"); .compacted(false): not
+ *   item("paper").named("Ticket")            this custom name; .named(): any; .named(false): none
+ *
+ * Amounts, for lists:
+ *
+ *   item("oak_sapling").times(64)            64 items
+ *   item("axe").uses(500)                    tools with 500 durability in total, keeping
+ *                                            item.RESERVE (10) per tool so none breaks
+ *
+ *   const list = item.list(
+ *       item("oak_sapling").times(64),
+ *       item("axe").uses(500),
+ *       ["bone_meal", 192],                  // [item or id, count] works too
+ *   )
+ *   list.combined()                          entries for the same item and measure added up
+ */
+
+/** Durability kept free per tool when counting uses, so a tool never gets used up. */
+const RESERVE = 10
+
+/** "efficiency" -> "minecraft:efficiency"; ids that already have a namespace stay as they are. */
+function enchant_id(name) {
+    name = name.toLowerCase().replace(/ /g, "_")
+    return name.includes(":") ? name : "minecraft:" + name
 }
+
+class Item {
+    /** @param {string} id part of the item id to look for, e.g. "axe" or "minecraft:oak_log" */
+    constructor(id) {
+        this.id = id
+        /** @type {undefined | boolean | string} undefined: don't care */
+        this.custom_name = undefined
+        /** @type {undefined | boolean} undefined: don't care */
+        this.is_compacted = undefined
+        this.min_durability = 0
+        /** @type {[string, number][]} enchantment id, minimum level */
+        this.enchants = []
+    }
+
+    /** A copy with some fields changed. */
+    with(changes) {
+        return Object.assign(Object.create(Item.prototype), this, changes)
+    }
+
+    /** Only items with this custom name; true: any custom name; false: no custom name. */
+    named(name = true) {
+        return this.with({ custom_name: name })
+    }
+
+    /** Only compacted items; false: only items that aren't compacted. */
+    compacted(value = true) {
+        return this.with({ is_compacted: value })
+    }
+
+    /** Only items with at least `min` durability left (items without durability always match). */
+    durability(min) {
+        return this.with({ min_durability: min })
+    }
+
+    /** Only items with this enchantment at `min_level` or higher. */
+    enchant(name, min_level = 1) {
+        return this.with({ enchants: [...this.enchants, [enchant_id(name), min_level]] })
+    }
+
+    /** An amount of this item: `count` items. */
+    times(count) {
+        return new Entry(this, count, "count")
+    }
+
+    /** An amount of this item: tools with `durability` uses in total (RESERVE kept per tool). */
+    uses(durability) {
+        return new Entry(this, durability, "durability")
+    }
+
+    /** Whether an item stack (jsMacros ItemStackHelper) fits this description. */
+    matches(stack) {
+        if (!stack || stack.isEmpty()) return false
+        if (!stack.getItemId().includes(this.id)) return false
+
+        if (this.custom_name !== undefined) {
+            const name = stack.getName().getString()
+            const has_custom = name !== stack.getDefaultName().getString()
+            if (typeof this.custom_name === "string") {
+                if (!has_custom || name !== this.custom_name) return false
+            } else if (has_custom !== this.custom_name) {
+                return false
+            }
+        }
+
+        if (this.is_compacted !== undefined) {
+            const lore = stack.getLore().map(line => line.withoutFormatting().getString())
+            if (lore.includes("Compacted Item") !== this.is_compacted) return false
+        }
+
+        if (this.min_durability > 0 && stack.getMaxDurability() > 0) {
+            if (stack.getDurability() < this.min_durability) return false
+        }
+
+        for (const [id, level] of this.enchants) {
+            const enchantment = stack.getEnchantment(id)
+            if (!enchantment || enchantment.getLevel() < level) return false
+        }
+
+        return true
+    }
+
+    /** The same for descriptions that match the same items; used to combine list entries. */
+    key() {
+        const enchants = [...this.enchants].sort((a, b) => a[0].localeCompare(b[0]))
+        return JSON.stringify([this.id, this.custom_name, this.is_compacted, this.min_durability, enchants])
+    }
+
+    toString() {
+        let text = this.id.replace("minecraft:", "").replace(/_/g, " ")
+        if (this.is_compacted) text = "compacted " + text
+        if (typeof this.custom_name === "string") text += ` "${this.custom_name}"`
+        for (const [id, level] of this.enchants) text += ` ${id.replace("minecraft:", "")} ${level}`
+        if (this.min_durability > 0) text += ` (${this.min_durability}+ durability)`
+        return text
+    }
+}
+
+/** An amount of an item: `amount` items ("count") or uses of tools ("durability"). */
+class Entry {
+    constructor(item, amount, measure = "count") {
+        this.item = item
+        this.amount = amount
+        this.measure = measure
+    }
+
+    /** How much these stacks are worth for this entry: their count, or their usable durability. */
+    value_of(stacks) {
+        let total = 0
+        for (const stack of stacks) {
+            if (!this.item.matches(stack)) continue
+            total += this.measure === "durability"
+                ? Math.max(0, stack.getDurability() - RESERVE) * stack.getCount()
+                : stack.getCount()
+        }
+        return total
+    }
+
+    /** The same entry with another amount. */
+    with_amount(amount) {
+        return new Entry(this.item, amount, this.measure)
+    }
+
+    toString() {
+        return this.measure === "durability"
+            ? `${this.item} (${this.amount} uses)`
+            : `${this.amount}x ${this.item}`
+    }
+}
+
+/** A list of entries; the same item may appear more than once. */
+class List {
+    /** @param {Entry[]} entries */
+    constructor(entries) {
+        this.entries = entries
+    }
+
+    /** One entry per item and measure, with their amounts added up. */
+    combined() {
+        const merged = new Map()
+        for (const entry of this.entries) {
+            const key = entry.measure + ":" + entry.item.key()
+            const existing = merged.get(key)
+            merged.set(key, existing ? existing.with_amount(existing.amount + entry.amount) : entry)
+        }
+        return new List([...merged.values()])
+    }
+
+    /** This list with more entries added (or another list). */
+    and(...entries) {
+        return new List([...this.entries, ...to_entries(entries)])
+    }
+
+    [Symbol.iterator]() {
+        return this.entries[Symbol.iterator]()
+    }
+
+    toString() {
+        return this.entries.join(", ")
+    }
+}
+
+/** An Item from an Item or an id. */
+function to_item(value) {
+    return value instanceof Item ? value : new Item(String(value))
+}
+
+/** Entries from Entries, Lists, [item or id, count] pairs, or Items (count 1). */
+function to_entries(values) {
+    const entries = []
+    for (const value of values) {
+        if (value instanceof Entry) entries.push(value)
+        else if (value instanceof List) entries.push(...value.entries)
+        else if (Array.isArray(value)) entries.push(to_item(value[0]).times(value[1]))
+        else entries.push(to_item(value).times(1))
+    }
+    return entries
+}
+
+/** A description of items whose id contains `id`. */
+function item(id) {
+    return new Item(id)
+}
+
+item.Item = Item
+item.Entry = Entry
+item.List = List
+item.RESERVE = RESERVE
+item.of = to_item
+
+/** Enchantment ids, for .enchant(): item("diamond_axe").enchant(item.enchants.EFFICIENCY, 5) */
+item.enchants = Object.freeze({
+    // armor
+    PROTECTION: "minecraft:protection",
+    FIRE_PROTECTION: "minecraft:fire_protection",
+    BLAST_PROTECTION: "minecraft:blast_protection",
+    PROJECTILE_PROTECTION: "minecraft:projectile_protection",
+    THORNS: "minecraft:thorns",
+    RESPIRATION: "minecraft:respiration",
+    AQUA_AFFINITY: "minecraft:aqua_affinity",
+    FEATHER_FALLING: "minecraft:feather_falling",
+    DEPTH_STRIDER: "minecraft:depth_strider",
+    FROST_WALKER: "minecraft:frost_walker",
+    SOUL_SPEED: "minecraft:soul_speed",
+    SWIFT_SNEAK: "minecraft:swift_sneak",
+    // weapons
+    SHARPNESS: "minecraft:sharpness",
+    SMITE: "minecraft:smite",
+    BANE_OF_ARTHROPODS: "minecraft:bane_of_arthropods",
+    KNOCKBACK: "minecraft:knockback",
+    FIRE_ASPECT: "minecraft:fire_aspect",
+    LOOTING: "minecraft:looting",
+    SWEEPING_EDGE: "minecraft:sweeping_edge",
+    DENSITY: "minecraft:density",
+    BREACH: "minecraft:breach",
+    WIND_BURST: "minecraft:wind_burst",
+    // tools
+    EFFICIENCY: "minecraft:efficiency",
+    SILK_TOUCH: "minecraft:silk_touch",
+    FORTUNE: "minecraft:fortune",
+    UNBREAKING: "minecraft:unbreaking",
+    // bows and crossbows
+    POWER: "minecraft:power",
+    PUNCH: "minecraft:punch",
+    FLAME: "minecraft:flame",
+    INFINITY: "minecraft:infinity",
+    MULTISHOT: "minecraft:multishot",
+    PIERCING: "minecraft:piercing",
+    QUICK_CHARGE: "minecraft:quick_charge",
+    // tridents
+    LOYALTY: "minecraft:loyalty",
+    IMPALING: "minecraft:impaling",
+    RIPTIDE: "minecraft:riptide",
+    CHANNELING: "minecraft:channeling",
+    // fishing rods
+    LUCK_OF_THE_SEA: "minecraft:luck_of_the_sea",
+    LURE: "minecraft:lure",
+    // any
+    MENDING: "minecraft:mending",
+    BINDING_CURSE: "minecraft:binding_curse",
+    VANISHING_CURSE: "minecraft:vanishing_curse",
+})
+
+/** A list from entries, other lists, [item or id, count] pairs or items. */
+item.list = function (...values) {
+    return new List(to_entries(values))
+}
+
+module.exports = item
