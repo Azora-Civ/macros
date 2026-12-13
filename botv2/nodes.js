@@ -22,6 +22,14 @@ function tick_child(node) {
 }
 
 /**
+ * `value`, or what it returns if it's a function. Lets a node take a fixed value or one that's
+ * worked out when it runs: `new wait.Millis(() => mine_time)`.
+ */
+function resolve(value) {
+    return typeof value === "function" ? value() : value
+}
+
+/**
  * Runs a generator function: each yield is RUNNING for one tick.
  * Returning nothing counts as SUCCESS; return a Status to choose. A throw counts as FAILURE.
  * A plain (non-generator) function works too: it runs once and finishes in the same tick.

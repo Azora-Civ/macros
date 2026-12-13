@@ -5,7 +5,7 @@ class Millis extends ActionNode {
     }
     *run() {
         const now = runner.time()
-        const deadline = now + this.ms
+        const deadline = now + resolve(this.ms)
         while (deadline > runner.time()) {
             yield
         }

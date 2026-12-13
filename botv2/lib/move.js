@@ -26,11 +26,6 @@ let origin = null
 /** Where the running To is walking to; null when no To runs. */
 let current = null
 
-/** `pos`, or what it returns if it's a function. */
-function resolve(pos) {
-    return typeof pos === "function" ? pos() : pos
-}
-
 /** Whether the player stands at `target` (height ignored). */
 function reached(target, eps = EPS) {
     return vec.from(target).sub(vec.player()).flat().length() < eps + 0.05
