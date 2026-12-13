@@ -88,6 +88,18 @@ class Box {
         return new Box(this.min.sub(d), this.max.add(d))
     }
 
+    /** How far `pos` is from the box, in blocks; 0 when inside. */
+    distance(pos) {
+        const p = vec.from(pos)
+        const max = this.max.add(new Vec(1, 1, 1)) // the far side of the last block
+        const d = new Vec(
+            Math.max(this.min.x - p.x, 0, p.x - max.x),
+            Math.max(this.min.y - p.y, 0, p.y - max.y),
+            Math.max(this.min.z - p.z, 0, p.z - max.z),
+        )
+        return d.length()
+    }
+
     /** How many blocks it spans along each axis. */
     size() { return this.max.sub(this.min).add(new Vec(1, 1, 1)) }
     /** The point in the middle of the box. */

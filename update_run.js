@@ -6,7 +6,8 @@
  */
 const Paths = Java.type("java.nio.file.Paths")
 const Files = Java.type("java.nio.file.Files")
-const { write_atomic } = require("./lib/util.js")
+const config = require("./botv2/lib/config.js")
+const { write_atomic } = config
 
 const is_run_script = text => text.includes("function update_from_source(")
 
@@ -17,7 +18,7 @@ const is_run_script = text => text.includes("function update_from_source(")
  */
 function migrate_settings(text) {
     if (!/^\s*do_discord_pings\s*=\s*false\b/m.test(text)) return
-    bot.config.set("do_discord_pings", false)
+    config.set("do_discord_pings", false)
 }
 
 module.exports = function update_run() {
@@ -35,8 +36,8 @@ module.exports = function update_run() {
 
         migrate_settings(current)
         write_atomic(target, latest)
-        bot.logger.info(`[azora] Updated ${target.getFileName()} to the latest version.`)
+        Chat.log(`[azora] Updated ${target.getFileName()} to the latest version.`)
     } catch (e) {
-        bot.logger.info(`[azora] Could not update run.js: ${e.message}`)
+        Chat.log(`[azora] Could not update run.js: ${e.message}`)
     }
 }

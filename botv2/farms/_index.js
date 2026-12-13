@@ -1,0 +1,33 @@
+/*
+ * Every farm the script key can start. Copy template.js to add one, then list it here.
+ * A press looks for the farm whose area the player stands in, or else the closest one
+ * within NEARBY blocks.
+ */
+module.exports = {
+    NEARBY: 8,
+
+    /** @type {{name: string, area: InstanceType<typeof vec.Box>, tree: () => BaseNode}[]} */
+    list: [
+        // require("./oak"),
+    ],
+
+    /** The farm at `pos`: the one it's in, else the closest within NEARBY; or null. */
+    find(pos) {
+        let best = null
+        let best_distance = Infinity
+        for (const farm of module.exports.list) {
+            const distance = farm.area.distance(pos)
+            if (distance < best_distance) {
+                best = farm
+                best_distance = distance
+            }
+        }
+        return best_distance <= module.exports.NEARBY ? best : null
+    },
+
+    /** The farm called `name` (case ignored), or null. */
+    named(name) {
+        name = name.toLowerCase()
+        return module.exports.list.find(farm => farm.name.toLowerCase() === name) ?? null
+    },
+}
