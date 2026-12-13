@@ -2,8 +2,10 @@
  * Directions are yaws in degrees, the way Minecraft measures them: SOUTH 0, WEST 90, NORTH -180,
  * EAST -90. So a direction can go straight into lookAt, and any yaw is a direction.
  *
- *   direction.right(direction.SOUTH)              // WEST
- *   direction.to_vec(direction.EAST)              // (1, 0, 0)
+ *   direction.right(SOUTH)                        // WEST
+ *   direction.to_vec(EAST)                        // (1, 0, 0)
+ *
+ * The directions are globals (SOUTH, EAST, NORTHWEST, ...), and also direction.SOUTH etc.
  *
  * Relative positions: "standing at the move target, facing `facing`, go `forward`, `right`
  * and `up`" (the move target, not the player, so small errors don't add up):
@@ -71,5 +73,15 @@ const direction = {
         return vec.from(origin).add(direction.local(facing, forward, right, up))
     },
 }
+
+// the directions are globals too: EAST is direction.EAST
+globalThis.SOUTH = direction.SOUTH
+globalThis.SOUTHWEST = direction.SOUTHWEST
+globalThis.WEST = direction.WEST
+globalThis.NORTHWEST = direction.NORTHWEST
+globalThis.NORTH = direction.NORTH
+globalThis.NORTHEAST = direction.NORTHEAST
+globalThis.EAST = direction.EAST
+globalThis.SOUTHEAST = direction.SOUTHEAST
 
 module.exports = direction
