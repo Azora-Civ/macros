@@ -131,13 +131,13 @@ class Using extends ActionNode {
             yield* this.opener.run()
 
             let status
-            while ((status = this.child.tick()) === Status.RUNNING) yield
+            while ((status = tick_child(this)) === Status.RUNNING) yield
             finished = true
 
             if (this.close) yield* close()
             return status
         } finally {
-            if (!finished) this.child.halt()
+            if (!finished) this.child?.halt()
             if (this.close) close_now()
         }
     }

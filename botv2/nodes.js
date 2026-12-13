@@ -13,6 +13,15 @@ class BaseNode {
 }
 
 /**
+ * Ticks a decorator's child. Every decorator's child is optional when it's built (so it can be
+ * passed around and nested later, see NestNode), but it must have one by the time it runs.
+ */
+function tick_child(node) {
+    if (!node.child) throw new Error(`${node.constructor.name} has no child (give it one, or use it in a NestNode)`)
+    return node.child.tick()
+}
+
+/**
  * Runs a generator function: each yield is RUNNING for one tick.
  * Returning nothing counts as SUCCESS; return a Status to choose. A throw counts as FAILURE.
  * A plain (non-generator) function works too: it runs once and finishes in the same tick.
@@ -99,11 +108,63 @@ class DecoratorNode extends BaseNode {
 
     tick() {
         this.fn()
-        return this.child.tick()
+        return tick_child(this)
     }
 
     halt() {
-        this.child.halt()
+        this.child?.halt()
+    }
+}
+
+/**
+ * Sugar for nesting decorators: each node becomes the child of the one before it, and the last
+ * is the innermost child. Leave the child out of the decorators.
+ *
+ *   new NestNode(
+ *       new inventory.Holding(axe, 0),
+ *       new look.At(tree_base),
+ *       new input.Hold(ATTACK),
+ *       new move.To(tree_base),
+ *   )
+ *
+ * is the same as
+ *
+ *   new inventory.Holding(axe, 0, new look.At(tree_base, new input.Hold(ATTACK, new move.To(tree_base))))
+ *
+ * A decorator with options after its child takes null there: new menu.Using(types, null, { ... }).
+ *
+ * Because decorators can be built without a child, a task can take them as parameters and
+ * nest them itself: how to look, how to move, and a leaf that says when it's done.
+ *
+ *   function use_tool({ tool, key = ATTACK, look = null, move = null, until }) {
+ *       return new NestNode(new inventory.Holding(tool, 0), look, new input.Hold(key), move, until)
+ *   }
+ *
+ * null elements are skipped, so optional ones can be left out like that.
+ */
+class NestNode extends BaseNode {
+    constructor(...nodes) {
+        super()
+        nodes = nodes.filter(node => node != null) // optional ones left out
+        if (nodes.length === 0) throw new Error("NestNode: no nodes")
+
+        for (let i = 0; i < nodes.length - 1; i++) {
+            const node = nodes[i]
+            const what = `NestNode: ${node.constructor.name} (element ${i})`
+            if (!("child" in node)) throw new Error(`${what} takes no child`)
+            if (node.child) throw new Error(`${what} already has a child`)
+            node.child = nodes[i + 1]
+        }
+
+        this.root = nodes[0]
+    }
+
+    tick() {
+        return this.root.tick()
+    }
+
+    halt() {
+        this.root.halt()
     }
 }
 
@@ -115,14 +176,14 @@ class InvertNode extends BaseNode {
     }
 
     tick() {
-        const status = this.child.tick()
+        const status = tick_child(this)
         if (status === Status.SUCCESS) return Status.FAILURE
         if (status === Status.FAILURE) return Status.SUCCESS
         return status
     }
 
     halt() {
-        this.child.halt()
+        this.child?.halt()
     }
 }
 
@@ -180,7 +241,7 @@ class RepeatNode extends BaseNode {
     }
 
     tick() {
-        const status = this.child.tick()
+        const status = tick_child(this)
         if (status === Status.RUNNING) return status
 
         if (status === Status.FAILURE) {
@@ -196,7 +257,7 @@ class RepeatNode extends BaseNode {
     }
 
     halt() {
-        this.child.halt()
+        this.child?.halt()
         this.count = 0
     }
 }

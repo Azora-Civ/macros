@@ -217,17 +217,17 @@ class Holding extends BaseNode {
             this.moving = status === Status.RUNNING
             if (status === Status.RUNNING) return status
             if (status === Status.FAILURE) {
-                this.child.halt()
+                this.child?.halt()
                 return status
             }
         }
-        return this.child.tick()
+        return tick_child(this)
     }
 
     halt() {
         this.mover.halt()
         this.moving = false
-        this.child.halt()
+        this.child?.halt()
     }
 }
 

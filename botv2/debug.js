@@ -18,6 +18,16 @@ module.exports = {
     }
 }
 
+// S
+// |         cols
+// T - T - T ^
+// |   |   | |  S -> start
+// T   T   T |  T -> tree
+// |   |   | |  - -> walkway with row_offset distance
+// T - T - T |  | -> walkway with col_offset distance
+// -----> rows
+
+
 function do_tree(minetime, facing, distance) {
     const start_pos = vec.player()
     const up_to_tree = direction.relative_to(start_pos, facing, distance-1, 0, 0)

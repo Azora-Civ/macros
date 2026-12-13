@@ -31,7 +31,8 @@ function want(...keys) {
 /** Holds `keys` while its child runs: new Hold(KEY, KEY, ..., child). */
 class Hold extends DecoratorNode {
     constructor(...keys_and_child) {
-        const child = keys_and_child.pop()
+        // the child is optional (see NestNode): only a node at the end is one
+        const child = keys_and_child[keys_and_child.length - 1] instanceof BaseNode ? keys_and_child.pop() : undefined
         const keys = keys_and_child
         super(() => want(...keys), child)
     }
