@@ -123,5 +123,6 @@ let paused_since = null
 /** @type {typeof runner} */
 globalThis.runner = runner
 require("./lib/_index") // the libraries; after `runner` exists, so they can add their actions
+require("./tasks/_index") // the tasks; after the libraries they use
 
 module.exports = runner

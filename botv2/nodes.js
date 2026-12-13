@@ -127,6 +127,81 @@ class InvertNode extends BaseNode {
 }
 
 /**
+ * Builds its child when it starts, rather than when the tree is built, and runs it.
+ * For things only known at that moment: which farm the bot stands in, which one to do next.
+ * Each start builds a new child. Returning null (or throwing) from `make` counts as FAILURE.
+ *
+ *   new DynamicNode(() => farms.find(vec.player())?.tree())
+ */
+class DynamicNode extends BaseNode {
+    child = null
+
+    constructor(make) {
+        super()
+        this.make = make
+    }
+
+    tick() {
+        if (!this.child) {
+            try {
+                this.child = this.make() ?? null
+            } catch (e) {
+                Chat.log(`§c[bot] ${this.make.name || "DynamicNode"} failed: ${e.message}`)
+            }
+            if (!this.child) return Status.FAILURE
+        }
+
+        const status = this.child.tick()
+        if (status !== Status.RUNNING) this.child = null
+        return status
+    }
+
+    halt() {
+        this.child?.halt()
+        this.child = null
+    }
+}
+
+/**
+ * Runs its child again each time it succeeds, `times` times in all (default: forever).
+ * Fails as soon as the child fails. Each repeat starts on the next tick, so a child that
+ * finishes at once can't hang the bot.
+ *
+ *   new RepeatNode(new DynamicNode(() => decider.next()))   // forever
+ *   new RepeatNode(layer, 3)
+ */
+class RepeatNode extends BaseNode {
+    count = 0
+
+    constructor(child, times = Infinity) {
+        super()
+        this.child = child
+        this.times = times
+    }
+
+    tick() {
+        const status = this.child.tick()
+        if (status === Status.RUNNING) return status
+
+        if (status === Status.FAILURE) {
+            this.count = 0
+            return status
+        }
+
+        this.count++
+        if (this.count < this.times) return Status.RUNNING
+
+        this.count = 0
+        return Status.SUCCESS
+    }
+
+    halt() {
+        this.child.halt()
+        this.count = 0
+    }
+}
+
+/**
  * Re-ticks its children from the first one every tick. When an earlier child stops
  * continuing, the child that was running is halted. Use it to keep checking conditions.
  */

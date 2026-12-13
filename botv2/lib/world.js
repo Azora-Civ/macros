@@ -97,6 +97,7 @@ class AskForHelp extends ActionNode {
 }
 
 module.exports = {
+    CIVMC,
     current_world,
     LoggedIn,
     Join,

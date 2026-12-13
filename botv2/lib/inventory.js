@@ -14,8 +14,14 @@
  *   new inventory.MoveTo(item("axe"), 0)               put one in hotbar slot 0
  *   new inventory.MoveTo(item("axe"), 0, { select: true })                  ...and hold it
  *   new inventory.MoveTo(item("axe"), 5, { scope: "main" })                 main inventory slot 5
+ *   new inventory.Holding(item("axe"), 0, child)       hold an axe in slot 0 while child runs
  *   new inventory.Craft(item("oak_planks"))            craft once
  *   new inventory.Craft(item("oak_planks"), { stack: true, until: 128 })    until 128 are carried
+ *
+ * With a container open (see menu.Using):
+ *   new inventory.Store(item("wheat"))                 put all wheat in it
+ *   new inventory.Store(item("wheat"), { keep: 64 })   ...but keep (at least) 64
+ *   new inventory.Take(item.list(["wheat_seeds", 64], item("hoe").uses(500)))   take what's missing
  *
  * Anywhere a list is taken, an entry, an item or an id works too (meaning one of it).
  */
@@ -179,6 +185,53 @@ class MoveTo extends ActionNode {
 }
 
 /**
+ * Holds an item matching `wanted` in hotbar `slot` while its child runs. Before every tick it
+ * checks the slot is still selected and holds a match; if not (used up, broken, worn below a
+ * durability minimum, moved), it pauses the child and puts a new one there first.
+ * Fails, halting the child, when there's none left.
+ *
+ *   new inventory.Holding(item("axe").durability(10), 0, new SequenceNode(...))
+ */
+class Holding extends BaseNode {
+    /** Whether the mover is busy: once started, it runs until done. */
+    moving = false
+
+    constructor(wanted, slot, child) {
+        super()
+        this.wanted = item.of(wanted)
+        this.slot = slot
+        this.child = child
+        this.mover = new MoveTo(this.wanted, slot, { select: true })
+    }
+
+    is_held() {
+        const inv = open()
+        const target = slots("hotbar")[this.slot]
+        return inv.getSelectedHotbarSlotIndex() === this.slot
+            && target !== undefined && this.wanted.matches(inv.getSlot(target))
+    }
+
+    tick() {
+        if (this.moving || !this.is_held()) {
+            const status = this.mover.tick()
+            this.moving = status === Status.RUNNING
+            if (status === Status.RUNNING) return status
+            if (status === Status.FAILURE) {
+                this.child.halt()
+                return status
+            }
+        }
+        return this.child.tick()
+    }
+
+    halt() {
+        this.mover.halt()
+        this.moving = false
+        this.child.halt()
+    }
+}
+
+/**
  * Crafts `wanted` with the recipe book (the 2x2 grid, or a crafting table that's open) and
  * takes the result. Once, or with `until` as long as fewer than that are carried. With
  * stack, crafts as many as one click allows. Fails when it can't be crafted.
@@ -212,6 +265,66 @@ class Craft extends ActionNode {
     }
 }
 
+/** The player's slots items can be moved to and from a container with. */
+const STORAGE = ["main", "hotbar"]
+
+function require_container() {
+    if (!menu.is_open(menu.CHESTS)) throw new Error("No container open")
+}
+
+/**
+ * With a container open: moves stacks matching `wanted` into it, as long as more than `keep`
+ * stay carried. Whole stacks only, so a stack that would go below `keep` stays.
+ * Fails when the container is full.
+ */
+class Store extends ActionNode {
+    constructor(wanted, { keep = 0 } = {}) {
+        super()
+        this.wanted = item.of(wanted)
+        this.keep = keep
+    }
+
+    *run() {
+        require_container()
+        for (const slot of find(this.wanted, STORAGE)) {
+            const in_slot = open().getSlot(slot).getCount()
+            if (count(this.wanted, STORAGE) - in_slot < this.keep) continue
+
+            open().quick(slot)
+            yield* pause()
+            if (!open().getSlot(slot).isEmpty()) throw new Error(`The container is full; couldn't store all ${this.wanted}`)
+        }
+    }
+}
+
+/**
+ * With a container open: takes what's missing from `list` out of it. Whole stacks, so it can
+ * take up to one stack more than asked. Fails, naming what's still missing, when the container
+ * doesn't have enough or the inventory is full.
+ */
+class Take extends ActionNode {
+    constructor(list) {
+        super()
+        this.list = item.list(list)
+    }
+
+    *run() {
+        require_container()
+        for (const entry of this.list.combined()) {
+            for (const slot of find(entry.item, ["container"])) {
+                if (entry.value_of(stacks(STORAGE)) >= entry.amount) break
+
+                open().quick(slot)
+                yield* pause()
+                if (!open().getSlot(slot).isEmpty()) break // inventory full
+            }
+        }
+
+        const short = missing(this.list, STORAGE)
+        if (short.length > 0) throw new Error(`Couldn't take ${short.join(", ")}`)
+    }
+}
+
 module.exports = {
     PLAYER,
     slots,
@@ -219,9 +332,13 @@ module.exports = {
     count,
     missing,
     has,
+    pause,
     Has,
     DropAll,
     DropAllBut,
     MoveTo,
+    Holding,
     Craft,
+    Store,
+    Take,
 }

@@ -9,6 +9,7 @@ module.exports = {
     /** @type {{name: string, area: InstanceType<typeof vec.Box>, tree: () => BaseNode}[]} */
     list: [
         // require("./oak"),
+        require("./test")
     ],
 
     /** The farm at `pos`: the one it's in, else the closest within NEARBY; or null. */

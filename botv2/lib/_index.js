@@ -29,6 +29,8 @@ globalThis.menu = require("./menu")
 globalThis.inventory = require("./inventory")
 /** @type {typeof import("./world")} */
 globalThis.world = require("./world")
+/** @type {typeof import("./citadel")} */
+globalThis.citadel = require("./citadel")
 /** @type {typeof import("./progress")} */
 globalThis.progress = require("./progress")
 /** @type {typeof import("./ui")} */

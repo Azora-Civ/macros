@@ -22,6 +22,7 @@ const signals = require("./signals.js")
 require("./runner.js") // sets the global runner, and loads the nodes and libraries
 const farms = require("./farms/_index.js")
 const commands = require("./commands/_index.js")
+const debug = require("./debug.js") // run instead of "no farm here" when the debug setting is on
 
 const IDLE_SLEEP_MS = 50
 
@@ -69,7 +70,7 @@ function on_key(type) {
     }
 
     if (!Player.getPlayer()) return logger.info("§c[bot] Join a world first.")
-    const farm = farms.find(vec.player())
+    const farm = farms.find(vec.player()) ?? (config.get("debug") ? debug : null)
     if (!farm) return logger.info("§c[bot] No farm here. See /bot farms.")
     service.start(farm.name, farm.tree())
 }

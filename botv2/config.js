@@ -40,6 +40,12 @@ module.exports = [
         default: false,
     },
     {
+        name: "reinforce_group",
+        description: "Citadel group the bot reinforces placed blocks for (/ctf).",
+        type: "string",
+        default: "AzoraFarms",
+    },
+    {
         name: "tree_do_mine",
         description: "Tree farms: mine the grown trees. Turn off to only plant saplings.",
         type: "boolean",
