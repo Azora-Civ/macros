@@ -18,7 +18,7 @@ module.exports = {
         if (name !== null) {
             const farm = farms.named(String(name))
             if (!farm) throw new Error(`no farm called '${name}'`)
-            return farm.tree()
+            return farms.build(farm)
         }
 
         if (farms.list.length === 0) return Chat.log("[bot] No farms yet: see farms/template.js.")

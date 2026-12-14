@@ -1,0 +1,71 @@
+/*
+ * Chops the tree the bot stands in: mines the logs above it, replants, and when there's anything
+ * to drop, throws it diagonally (an ordinal yaw) towards `center`, so it doesn't land on a walkway.
+ */
+
+/**
+ * Mines the tree at the bot's position, replants it, and drops items.
+ *
+ * @param {any} axe what to chop with
+ * @param {any} sapling what to replant
+ * @param {{ logs?: number | (() => number), drop?: any[] | null | (() => any[] | null), center?: {x: number, y: number, z: number} | null }} [options]
+ *   logs: how many logs to mine up top (default 3); drop: items to throw away after replanting
+ *   (none: nothing); center: what to throw towards (default: the way the player faces).
+ *   logs and drop may be functions, resolved each time the node starts.
+ */
+module.exports = function tree_basic(axe, sapling, { logs = 3, drop = null, center = null } = {}) {
+    const state = {}
+
+    /** The ordinal (diagonal) yaw closest to pointing at `center`. */
+    function drop_yaw() {
+        if (!center) return direction.of_player(0)
+        const towards = direction.from_vec(vec.from(center).sub(vec.player()))
+        return direction.normalize(Math.floor(towards / 90) * 90 + 45)
+    }
+
+    return new SequenceNode(
+        // clean state
+        new ActionNode(() => {
+            state.position = move.origin()
+            state.box = vec.box(state.position)
+            state.logs = resolve(logs)
+            state.drop = resolve(drop) ?? []
+        }),
+        // run
+        new ReactiveSequenceNode(
+            new move.Within(() => state.box),
+            new SequenceNode(
+                // mine top
+                new NestNode(
+                    new move.Steer(() => state.position),
+                    new inventory.Holding(axe, 0),
+                    new look.Towards(direction.of_player, -90),
+                    new input.Hold(ATTACK),
+                    new wait.Millis(() => mining.log_time(state.logs)),
+                ),
+
+                // replant
+                new NestNode(
+                    new move.Steer(() => state.position),
+                    new inventory.Holding(sapling, 1),
+                    new look.Towards(direction.of_player, 90),
+                    new input.Hold(USE),
+                    new wait.Millis(200),
+                ),
+
+                // drop
+                new DynamicNode(() => state.drop.length === 0
+                    ? new ActionNode(() => {})
+                    : new NestNode(
+                        new move.Steer(() => state.position),
+                        new look.Towards(drop_yaw(), 60),
+                        new SequenceNode(
+                            new wait.Millis(200), // let the camera turn first
+                            ...state.drop.map(wanted => new inventory.DropAll(wanted)),
+                        ),
+                    )
+                ),
+            )
+        )
+    )
+}

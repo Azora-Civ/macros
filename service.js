@@ -75,7 +75,7 @@ const service = {
         if (!Player.getPlayer()) return logger.info("§c[bot] Join a world first.")
         const farm = farms.find(vec.player()) ?? (config.get("debug") ? debug : null)
         if (!farm) return logger.info("§c[bot] No farm here. See /bot farms.")
-        service.start(farm.name, farm.tree())
+        service.start(farm.name, farms.build(farm))
     },
 
     /** The name of the running job, or null. */

@@ -3,18 +3,21 @@
  *
  *   name   shown in chat and on the HUD, and used by /bot farm <name>
  *   area   where the farm is: pressing the key in (or near) it starts this farm
- *   tree   builds a fresh tree for each run (built in the service, when the run starts)
+ *   tree   builds a fresh tree for each run (built in the service, when the run starts): only
+ *          the work. It runs in the common frame (tasks.job): staying joined, announcing,
+ *          asking for help when it fails, logging out when done.
+ *
+ * Optional, for the frame (see tasks/job.js): announce, logout, food, min_health, stuck_ms.
  */
 module.exports = {
     name: "Template farm",
 
     area: vec.box(vec(0, 64, 0), vec(10, 70, 10)),
 
-    tree: () => new ReactiveSequenceNode(
-        new world.StayJoined(world.current_world()), // rejoin when kicked
-        new ui.Line("Template farm", new SequenceNode(
-            new move.Here(),
-            // ... the farm's steps
-        )),
+    food: item("baked_potato"),
+
+    tree: () => new SequenceNode(
+        new move.Here(),
+        // ... the farm's steps
     ),
 }

@@ -16,16 +16,22 @@ declare const input: typeof import("../lib/input")
 declare const move: typeof import("../lib/move")
 declare const look: typeof import("../lib/look")
 declare const item: typeof import("../lib/item")
+declare const mining: typeof import("../lib/mining")
 declare const menu: typeof import("../lib/menu")
 declare const inventory: typeof import("../lib/inventory")
 declare const world: typeof import("../lib/world")
 declare const citadel: typeof import("../lib/citadel")
 declare const progress: typeof import("../lib/progress")
 declare const ui: typeof import("../lib/ui")
+declare const help: typeof import("../lib/help")
 
 // tasks: tasks/_index.js
 declare const tasks: {
     deposit: typeof import("../tasks/deposit")
+    tree_farm: typeof import("../tasks/tree_farm")
+    tree_basic: typeof import("../tasks/tree_basic")
+    withdraw: typeof import("../tasks/withdraw")
+    job: typeof import("../tasks/job")
 }
 
 // runner.js

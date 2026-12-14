@@ -25,6 +25,14 @@ module.exports = {
         return best_distance <= module.exports.NEARBY ? best : null
     },
 
+    /**
+     * A fresh tree to run `farm`: its tree in the common frame (tasks.job: stay joined, announce,
+     * ask for help, ...). The farm's own fields (announce, logout, food, ...) are the options.
+     */
+    build(farm) {
+        return tasks.job(farm.name, farm.tree(), farm)
+    },
+
     /** The farm called `name` (case ignored), or null. */
     named(name) {
         name = name.toLowerCase()

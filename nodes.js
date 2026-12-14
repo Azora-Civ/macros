@@ -58,6 +58,7 @@ function resolve(value) {
 /** Tell the player node `name` failed with error `e`; with the debug setting on, with its stack trace. */
 function log_failure(name, e) {
     Chat.log(`§c[bot] ${name} failed: ${e?.message ?? e}`)
+    globalThis.help?.failed(name, e) // remembered, to say what went wrong when asking for help
     if (!globalThis.config?.get("debug")) return
     // a JS error has .stack; a Java exception thrown through JS has getStackTrace()
     const stack = e?.stack

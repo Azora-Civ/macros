@@ -59,7 +59,9 @@ as-is) and starts `main.js`.
   (globals SOUTH, EAST, ...). `menu`, `inventory`, `item`, `citadel`, `world`, `progress`
   (`progress.set(done, total, task)`, nesting by node depth), `ui` (HUD lines, debug boxes).
 - **Commands** (`commands/`): one file per `/bot <name>` command, listed in `_index.js`;
-  `run(arg)` returning a node runs it as a job. **Farms** (`farms/`): `{ name, area, tree }`.
+  `run(arg)` returning a node runs it as a job. **Farms** (`farms/`): `{ name, area, tree }`;
+  `farms.build` runs the tree inside `tasks.job` (stay joined, announce started/finished, eat,
+  health/stuck guards, ask for help via `help.describe`, log out), so a tree is only the work.
   **Tasks** (`tasks/`): parameterised behaviours farms build on. Each folder has a
   `template.js`.
 - **Config**: definitions in `config.js`, values in `config/jsMacros/azora_data/config.json`

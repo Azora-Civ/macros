@@ -12,7 +12,15 @@
  */
 
 const deposit = require("./deposit")
+const withdraw = require("./withdraw")
+const job = require("./job")
+const tree_farm = require("./tree_farm")
+const tree_basic = require("./tree_basic")
 
 globalThis.tasks = {
     deposit,
+    withdraw,
+    job,
+    tree_farm,
+    tree_basic
 }
