@@ -1,6 +1,7 @@
 /*
  * Chops the tree the bot stands in: mines the logs above it, replants, and when there's anything
- * to drop, throws it diagonally (an ordinal yaw) towards `center`, so it doesn't land on a walkway.
+ * to drop, throws it diagonally (an ordinal yaw) towards `center`, so it doesn't land on a walkway;
+ * or, with `drop_dir`, that way (a 2x2 tree throws away from its other cells, off its platform).
  */
 
 /** How high a chop may climb above where it started. */
@@ -11,19 +12,21 @@ const HEIGHT = 16
  *
  * @param {any} axe what to chop with
  * @param {any} sapling what to replant
- * @param {{ logs?: number | (() => number), drop?: any[] | null | (() => any[] | null), center?: {x: number, y: number, z: number} | null, chop?: BaseNode | null, plant?: BaseNode | null }} [options]
+ * @param {{ logs?: number | (() => number), drop?: any[] | null | (() => any[] | null), center?: {x: number, y: number, z: number} | null, drop_dir?: number | null, chop?: BaseNode | null, plant?: BaseNode | null }} [options]
  *   logs: how many logs to mine up top (default 3); drop: items to throw away after replanting
  *   (none: nothing); center: what to throw towards (default: the way the player faces);
+ *   drop_dir: a direction to throw in instead (e.g. NORTHWEST), whatever center is;
  *   chop: how to chop the tree, for trees that aren't a straight trunk (e.g. tasks.chop_acacia);
  *   by default it mines `logs` logs straight up; plant: how to replant (e.g. tasks.plant_square
  *   for a 2x2), by default one sapling below.
  *   logs and drop may be functions, resolved each time the node starts.
  */
-module.exports = function tree_basic(axe, sapling, { logs = 3, drop = null, center = null, chop = null, plant = null } = {}) {
+module.exports = function tree_basic(axe, sapling, { logs = 3, drop = null, center = null, drop_dir = null, chop = null, plant = null } = {}) {
     const state = {}
 
-    /** The ordinal (diagonal) yaw closest to pointing at `center`. */
+    /** drop_dir, or else the ordinal (diagonal) yaw closest to pointing at `center`. */
     function drop_yaw() {
+        if (drop_dir !== null) return drop_dir
         if (!center) return direction.of_player(0)
         const towards = direction.from_vec(vec.from(center).sub(vec.player()))
         return direction.normalize(Math.floor(towards / 90) * 90 + 45)

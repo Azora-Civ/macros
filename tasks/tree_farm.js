@@ -147,6 +147,7 @@ function tree_farm(start, rows, row_offset, row_direction, cols, col_offset, col
             chop: chop?.() ?? null,
             plant: plant?.() ?? null,
             center: tree_bounds.center(),
+            drop_dir: kind.drop_dir ?? null,
             drop: () => local_state.target_id % cols === cols - 1 || inventory_full() ? drops : null,
         })
         return new BehaviourNode({
@@ -286,7 +287,8 @@ function plain(id) {
 
 /**
  * Woods that aren't chopped straight up, by name: given { wood, axe, sapling, trunk }, how to
- * chop and replant one tree (functions building the nodes) and what a tree takes (per_tree:
+ * chop and replant one tree (functions building the nodes), which way to throw the drops
+ * (drop_dir; default: towards the middle of the farm) and what a tree takes (per_tree:
  * saplings, axe_uses, hoe_uses; estimates, for farm.needs()).
  */
 const WOODS = {
@@ -299,6 +301,9 @@ const WOODS = {
         return {
             chop: () => tasks.chop_dark_oak(axe, { trunk, log: plain("dark_oak_log") }),
             plant: () => tasks.plant_square(sapling, trunk),
+            // away from the rest of the 2x2 (trunk [EAST, SOUTH]: the NW cell, so NORTHWEST):
+            // towards the farm's middle the drops can land on the tree's own platform
+            drop_dir: direction.back(direction.between(trunk[0], trunk[1])),
             per_tree: { saplings: 4, axe_uses: 50, hoe_uses: 80 },
         }
     },
