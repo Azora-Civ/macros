@@ -19,7 +19,8 @@ module.exports = {
                 4, 5, SOUTH,
                 4, 5, EAST,
                 do_tree_basic(item("axe"), item("sapling"), 2000),
-                new ActionNode(() => {})
+                new ActionNode(() => {}),
+                item("axe"), item("sapling")
             ),
         )
     }
@@ -49,10 +50,10 @@ module.exports = {
 //  |   T - T - T    | -> walkway with col_offset distance between each tree and col_direction
 //      |            rows x cols -> number of trees
 //      S
-function tree_farm(start, rows, row_offset, row_direction, cols, col_offset, col_direction, tree_node, drop_node) {
+function tree_farm(start, rows, row_offset, row_direction, cols, col_offset, col_direction, tree_node, drop_node, axe, sapling) {
     start = start.center()
 
-    state = {
+    const state = {
         completed_tree: -1,
     }
 
@@ -120,9 +121,90 @@ function tree_farm(start, rows, row_offset, row_direction, cols, col_offset, col
         )
     }
 
-    const test_tree = null
-    const mine_tree = null
-    const walk_back = null
+    function test_tree(target_id) {
+        const local_state = {}
+        return new BehaviourNode({
+                condition: () => {
+                    local_state.target_id = resolve(target_id)
+                    local_state.target = tree_id_to_pos(local_state.target_id)
+                    return true
+                },
+                proceed: () => {
+                    const a = vec.player().sub(local_state.target).floor()
+                    return a.x === 0 || a.z === 0
+                },
+                goal: () => local_state.target.same_block(vec.player()),
+                retry: () => {
+                    state.completed_tree = Math.min(state.completed_tree, local_state.target_id)
+                    return false
+                },
+                goal_always: true
+            }, new NestNode(
+                new look.Forward(),
+                new inventory.Holding(axe, 0),
+                new input.Hold(ATTACK),
+                new move.To(() => tree_id_to_pos(local_state.target)),
+            )
+        )
+    }
+
+    function mine_tree(target_id) {
+        const local_state = {}
+        return new BehaviourNode({
+                condition: () => {
+                    local_state.target_id = resolve(target_id)
+                    local_state.target = tree_id_to_pos(local_state.target_id)
+                    local_state.reached = false
+                    return true
+                },
+                proceed: () => {
+                    const a = vec.player().sub(local_state.target).floor()
+                    return a.x === 0 || a.z === 0 || local_state.reached
+                },
+                goal: () => state.completed_tree >= local_state.target_id
+            }, new SequenceNode(
+                new NestNode(
+                    new look.At(() => local_state.target.add(vec(0,1,0))),
+                    new inventory.Holding(axe, 0),
+                    new input.Hold(ATTACK),
+                    new move.To(() => local_state.target)
+                ),
+                new ActionNode(() => state.reached = true),
+                tree_node,
+                new ActionNode(() => state.completed_tree = local_state.target_id),
+            )
+        )
+    }
+
+    function traverse(forward) {
+        const local_state = {}
+        return new BehaviourNode({
+                condition: () => {
+                    local_state.forward = resolve(forward)
+                    local_state.dir = local_state.forward ? 1 : -1
+                },
+                proceed: () => {
+                    const id = pos_to_id()
+                    const target = tree_id_to_pos(id + local_state.dir)
+
+                    local_state.pos_id = id
+                    local_state.target_id = target
+                },
+                goal: () => {
+                    return vec.player().same_block(tree_id_to_pos(local_state.forward ? last_id : -1))
+                }
+            }, new SelectorNode(
+                new SequenceNode(
+                    new ConditionNode(() => local_state.target_id <= state.completed_tree),
+                    test_tree(() => local_state.target_id)
+                ),
+                new SequenceNode(
+                    new ConditionNode(() => local_state.target_id > state.completed_tree),
+                    mine_tree(() => local_state.target_id)
+                ),
+            )
+        )
+    }
 
     return new ReactiveSequenceNode(
         new move.Within(full_bounds),
