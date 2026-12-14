@@ -7,11 +7,10 @@
  *   tasks.deposit(vec(100, 65, -41), item("log"))
  *
  * They're all on the global `tasks`, loaded by runner.js after the libraries (so tasks can use
- * every library; libraries never use tasks). Copy template.js to add one, then list it here,
- * typed like the others so the editor knows its parameters.
+ * every library; libraries never use tasks). Copy template.js to add one, then list it here and
+ * in `tasks` in types/Global.d.ts, so the editor knows its parameters.
  */
 
-/** @type {typeof import("./deposit")} */
 const deposit = require("./deposit")
 
 globalThis.tasks = {

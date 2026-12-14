@@ -22,8 +22,11 @@ as-is) and starts `main.js`.
   (chat, scoreboard, open menus). Decide things by acting (e.g. "could I walk into it?").
 - **Never depend on `old/`.** It holds the previous bot, kept only as inspiration; it is not
   shipped in releases and will be deleted.
-- **Globals over requires.** The user wants IDE type awareness via typed globals
-  (`/** @type {typeof import("./x")} */ globalThis.x = require("./x")`) and simple code.
+- **Globals over requires.** The user wants simple code with full IDE type awareness. A global
+  is made at runtime (`globalThis.x = require("./x")`) and declared for the editor with one line
+  in `types/Global.d.ts` (`declare const x: typeof import("../lib/x")`), so its type follows the
+  code. Otherwise rely on inference; add JSDoc only where it falls short. `jsconfig.json` sets
+  up the editor (ES2022, no DOM, `old/` excluded).
 
 ## Architecture
 

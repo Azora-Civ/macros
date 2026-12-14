@@ -1,28 +1,53 @@
-declare const NORTH: -180;
-declare const EAST: -90;
-declare const SOUTH: 0;
-declare const WEST: 90;
+/*
+ * The bot's globals, for the editor. Each one takes its type from the module that makes it, so
+ * members, docs and return types follow the code: only add a line here when adding a global.
+ *
+ * Not listed: nodes.js and service.js are plain scripts, so their top-level names are already
+ * global to the editor, as they are at runtime.
+ */
 
-declare const NORTHEAST: -135;
-declare const SOUTHEAST: -45;
-declare const SOUTHWEST: 45;
-declare const NORTHWEST: 135;
+// libraries: lib/_index.js
+declare const vec: typeof import("../lib/vector")
+declare const direction: typeof import("../lib/direction")
+declare const wait: typeof import("../lib/wait")
+declare const config: typeof import("../lib/config")
+declare const logger: typeof import("../lib/logger")
+declare const input: typeof import("../lib/input")
+declare const move: typeof import("../lib/move")
+declare const look: typeof import("../lib/look")
+declare const item: typeof import("../lib/item")
+declare const menu: typeof import("../lib/menu")
+declare const inventory: typeof import("../lib/inventory")
+declare const world: typeof import("../lib/world")
+declare const citadel: typeof import("../lib/citadel")
+declare const progress: typeof import("../lib/progress")
+declare const ui: typeof import("../lib/ui")
 
-declare const FORWARD: "key.forward";
-declare const RIGHT: "key.right";
-declare const BACKWARD: "key.back";
-declare const LEFT: "key.left";
+// tasks: tasks/_index.js
+declare const tasks: {
+    deposit: typeof import("../tasks/deposit")
+}
 
-declare const SPRINT: "key.sprint";
-declare const SNEAK: "key.sneak";
-declare const JUMP: "key.jump";
-declare const ATTACK: "key.attack";
-declare const USE: "key.use";
-declare const MIDDLE: "key.pickItem";
+// runner.js
+declare const runner: typeof import("../runner")
 
-declare const ESCAPE: "key.escape";
+// directions: lib/direction.js
+declare const SOUTH: typeof direction.SOUTH
+declare const SOUTHWEST: typeof direction.SOUTHWEST
+declare const WEST: typeof direction.WEST
+declare const NORTHWEST: typeof direction.NORTHWEST
+declare const NORTH: typeof direction.NORTH
+declare const NORTHEAST: typeof direction.NORTHEAST
+declare const EAST: typeof direction.EAST
+declare const SOUTHEAST: typeof direction.SOUTHEAST
 
-declare const ARROW_UP: "key.keyboard.up";
-declare const ARROW_RIGHT: "key.keyboard.right";
-declare const ARROW_LEFT: "key.keyboard.left";
-declare const ARROW_DOWN: "key.keyboard.down";
+// keys: lib/input.js
+declare const FORWARD: "key.forward"
+declare const BACKWARD: "key.back"
+declare const LEFT: "key.left"
+declare const RIGHT: "key.right"
+declare const JUMP: "key.jump"
+declare const SNEAK: "key.sneak"
+declare const SPRINT: "key.sprint"
+declare const ATTACK: "key.attack"
+declare const USE: "key.use"

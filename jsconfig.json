@@ -1,0 +1,13 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022"],
+    "module": "CommonJS",
+    "allowJs": true,
+    "checkJs": false,
+    "noEmit": true,
+    "maxNodeModuleJsDepth": 0
+  },
+  "include": ["**/*.js", "types/**/*.d.ts"],
+  "exclude": ["old", "node_modules"]
+}
