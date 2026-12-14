@@ -1,0 +1,63 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## What this is
+
+A Minecraft bot for the CivMC server, written as jsMacros scripts (GraalJS, not Node). It runs
+farms and other jobs in-game. There is no build, lint or test step locally: code is tested by the
+user in-game, so describe what to check and expect them to report back (with the `debug` setting
+on, node failures print stack traces).
+
+Releases: pushing to `main` runs `.github/workflows/release.yml`, which zips the runtime files,
+minifies every `.js` except `run.js` with terser (top-level names are NOT mangled, because scripts
+share globals), and fails on `node --check`. `run.js` is what users paste into jsMacros: it
+self-updates from the latest GitHub release (a dev checkout, where `main.js` sits next to it, runs
+as-is) and starts `main.js`.
+
+## Hard rules
+
+- **The bot is blind.** Never use `World.getBlock` or any other world/block reads: they are not
+  allowed on the server. The bot only knows its own inventory, position and what the server sends
+  (chat, scoreboard, open menus). Decide things by acting (e.g. "could I walk into it?").
+- **Never depend on `old/`.** It holds the previous bot, kept only as inspiration; it is not
+  shipped in releases and will be deleted.
+- **Globals over requires.** The user wants IDE type awareness via typed globals
+  (`/** @type {typeof import("./x")} */ globalThis.x = require("./x")`) and simple code.
+
+## Architecture
+
+- **Script key → service.** `main.js` (run by `run.js` on the key) measures press vs. 1 s hold.
+  Hold: restart the service (force quit + reload code). Press: `Chat.say("/bot start")`; with
+  the `debug` config on and idle, restart first so edits apply. It registers/starts the jsMacros
+  service `azora_bot` = `service.js` if needed.
+- **Service** (`service.js`) owns the one runner. It has no loop: it registers the `/bot`
+  commands and ends; a job runs on the thread of the command that started it. Status for other
+  scripts goes through GlobalVars (`signals.js`: "idle" / "running X" / "paused X").
+  `/bot start` runs the farm the player stands in or near (`farms/_index.js`), or `debug.js`
+  when the `debug` config is on and no farm is found.
+- **GraalJS pitfall:** `service.js` runs as a script, so its top-level `const`s become globals
+  for every module and shadow `globalThis` names (in TDZ until set). Never declare one named like
+  a bot global (runner, service, the libraries).
+- **Runner** (`runner.js`): each pass runs `hooks`, ticks the root via `tick_node`, then
+  `actions` (apply held keys, camera, HUD). On end: halt, actions once more, then `cleanups`.
+  `runner.time()` is a clock that stops while paused; use it for all timing in nodes.
+  It `load()`s `nodes.js` (so its top-level declarations are globals), then `lib/_index.js`
+  (libraries as globals, in dependency order), then `tasks/_index.js`.
+- **Behaviour tree** (`nodes.js`): Status SUCCESS/FAILURE/RUNNING. `ActionNode` runs a
+  generator (each `yield` = one tick; throw = FAILURE, logged). Decorators take an optional child
+  (`tick_child` throws if missing); `NestNode(a, b, c)` nests them (nulls skipped). Also
+  Sequence/Selector and their Reactive variants, `DynamicNode`, `RepeatNode`, `InvertNode`,
+  `BehaviourNode` (condition / proceed / goal / retry / repeat), `DebugNode`. Helpers: `resolve`
+  (value or function), `ref(obj).field` (live getter), `node_depth()`. Any node that ticks
+  another must use `tick_node(child)` so depth tracking works.
+- **Libraries** (`lib/`): `input`, `look`, `move` decorators only state what they want each
+  tick; an action applies it after the tick. Positions are `vec`/`vec.box`; directions are yaws
+  (globals SOUTH, EAST, ...). `menu`, `inventory`, `item`, `citadel`, `world`, `progress`
+  (`progress.set(done, total, task)`, nesting by node depth), `ui` (HUD lines, debug boxes).
+- **Commands** (`commands/`): one file per `/bot <name>` command, listed in `_index.js`;
+  `run(arg)` returning a node runs it as a job. **Farms** (`farms/`): `{ name, area, tree }`.
+  **Tasks** (`tasks/`): parameterised behaviours farms build on. Each folder has a
+  `template.js`.
+- **Config**: definitions in `config.js`, values in `config/jsMacros/azora_data/config.json`
+  via `lib/config.js`; set in-game with `/bot config`.

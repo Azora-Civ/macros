@@ -1,4 +1,4 @@
-﻿name: Release
+name: Release
 
 on:
   push:
@@ -27,7 +27,7 @@ jobs:
           build="$RUNNER_TEMP/bot"
           mkdir -p "$build"
           git ls-files -z -- . \
-            ':!.github' ':!types' ':!.releaserc.json' ':!.gitignore' ':!README.md' ':!jsconfig.json' \
+            ':!.github' ':!old' ':!types' ':!.releaserc.json' ':!.gitignore' ':!README.md' ':!jsconfig.json' \
             | xargs -0 cp --parents -t "$build"
           cd "$build"
 

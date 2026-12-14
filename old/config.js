@@ -2,7 +2,7 @@
  * Config variable definitions.
  *
  * Each entry is settable in-game with `/bot config <name> <value>` and readable from
- * the bot with `config.get("<name>")`.
+ * commands and macros with `bot.config.get("<name>")`.
  *
  * Fields:
  *   name        - identifier, lowercase letters / digits / underscores (e.g. "home_group")
@@ -38,12 +38,6 @@ module.exports = [
         description: "Stay logged in when a script finishes or fails, instead of logging out, so you don't have to queue again. Sends a Discord alert instead.",
         type: "boolean",
         default: false,
-    },
-    {
-        name: "reinforce_group",
-        description: "Citadel group the bot reinforces placed blocks for (/ctf).",
-        type: "string",
-        default: "AzoraFarms",
     },
     {
         name: "tree_do_mine",

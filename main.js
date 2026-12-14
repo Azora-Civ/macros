@@ -3,7 +3,7 @@
  * whatever the bot is doing:
  *
  *   press            /bot start: idle: look for a farm here and run it; running: pause / resume
- *   hold 1 second    restart the bot service (botv2/service.js): force quits whatever runs, and
+ *   hold 1 second    restart the bot service (service.js): force quits whatever runs, and
  *                    reloads the bot's code
  *
  * With the "debug" setting on, a press while idle restarts the service first, so code edits apply.
@@ -11,8 +11,8 @@
  * A hold fires at 1 s, there's no need to let go. The service is registered and started here if
  * it isn't yet.
  */
-const signals = require("./botv2/signals.js")
-const config = require("./botv2/lib/config.js")
+const signals = require("./signals.js")
+const config = require("./lib/config.js")
 
 const HOLD_MS = 1000
 /** How long a (re)started service may take to load. */
@@ -39,7 +39,7 @@ function is_hold() {
  */
 function ensure_service() {
     const Paths = Java.type("java.nio.file.Paths")
-    const file = Paths.get(__dirname, "botv2", "service.js").toAbsolutePath().toString()
+    const file = Paths.get(__dirname, "service.js").toAbsolutePath().toString()
 
     if (services.getServices().contains(SERVICE) && String(services.getTrigger(SERVICE).file) !== file) {
         services.stopService(SERVICE) // a different copy (dev checkout vs installed)

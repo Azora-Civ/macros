@@ -1,15 +1,16 @@
 /*
- * Persistent config variables. Definitions live in ../config.js. Set in-game with /bot config.
+ * Persistent config variables. Definitions live in ../config.js.
  *
  * Only values the user explicitly set are stored, in <game dir>/config/jsMacros/azora_data/config.json.
  * That location is outside both the dev folder and the auto-updated cache folder (which is wiped on
- * every update), so values survive sessions and new versions. The old bot used the same file.
+ * every update), so values survive sessions and new versions.
  *
- * Needs no globals, so scripts outside the bot can use it too: require("./botv2/lib/config.js").get("name")
+ * Usable without the `bot` global: require("./lib/config.js").get("name")
  */
 const Paths = Java.type("java.nio.file.Paths")
 const Files = Java.type("java.nio.file.Files")
 const StandardCopyOption = Java.type("java.nio.file.StandardCopyOption")
+const { write_atomic } = require("./util.js")
 
 const DATA_DIR = Paths.get("config", "jsMacros", "azora_data").toAbsolutePath()
 const FILE = DATA_DIR.resolve("config.json")
@@ -97,13 +98,6 @@ function write_values(values) {
     write_atomic(FILE, JSON.stringify({ version: FILE_VERSION, values }, null, 2))
 }
 
-/** Writes text to path via a temp file + atomic move, so readers never see a half-written file. */
-function write_atomic(path, text) {
-    const tmp = path.resolveSibling(`.${path.getFileName()}.tmp`)
-    Files.writeString(tmp, text)
-    Files.move(tmp, path, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
-}
-
 // ---- api ----
 
 function definition(name) {
@@ -127,7 +121,6 @@ module.exports = {
     names,
     definition,
     set,
-    write_atomic,
 
     /** Current value, or the default if unset (or if the stored value no longer fits the type). */
     get(name) {

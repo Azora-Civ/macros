@@ -21,7 +21,7 @@ module.exports = {
             return farm.tree()
         }
 
-        if (farms.list.length === 0) return Chat.log("[bot] No farms yet: see botv2/farms/template.js.")
+        if (farms.list.length === 0) return Chat.log("[bot] No farms yet: see farms/template.js.")
         const here = Player.getPlayer() ? vec.player() : null
         const listed = farms.list
             .map(farm => ({ farm, distance: here ? farm.area.distance(here) : null }))

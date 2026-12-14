@@ -93,7 +93,7 @@ function update_from_source(repo) {
     if (is_dev_checkout()) return
 
     // Don't replace the files of a bot that is running from them (this press will pause or stop it).
-    // Key must match RUNNING_KEY in lib/manage.js.
+    // Key must match RUNNING_KEY in signals.js.
     if (GlobalVars.getBoolean("running:azora_bot")) return
 
     const Files = Java.type("java.nio.file.Files");

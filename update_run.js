@@ -6,7 +6,7 @@
  */
 const Paths = Java.type("java.nio.file.Paths")
 const Files = Java.type("java.nio.file.Files")
-const config = require("./botv2/lib/config.js")
+const config = require("./lib/config.js")
 const { write_atomic } = config
 
 const is_run_script = text => text.includes("function update_from_source(")

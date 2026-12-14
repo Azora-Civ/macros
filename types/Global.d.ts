@@ -1,4 +1,3 @@
-﻿declare const bot: typeof import("../bot");
 declare const NORTH: -180;
 declare const EAST: -90;
 declare const SOUTH: 0;
