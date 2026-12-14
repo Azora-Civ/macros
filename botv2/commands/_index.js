@@ -11,17 +11,17 @@
  *                         job (the service builds and runs it; one job at a time); return nothing
  *                         for a command that's done right away.
  *
- * Commands run on their own thread, between the bot's ticks. Keep run() quick: anything that
- * takes time belongs in the returned tree.
+ * Commands run on their own thread. A returned node runs as a job on that thread until it ends;
+ * other commands keep working meanwhile. Keep run() itself quick: anything that takes time
+ * belongs in the returned tree.
  */
 const ROOT = "bot"
 
 const COMMANDS = [
+    "start",
     "config",
     "farms",
-    "stop",
     "status",
-    "demo",
 ]
 
 const manager = Chat.getCommandManager()

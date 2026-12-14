@@ -4,7 +4,7 @@
  * keeps the camera locked. When nested, the innermost decorator wins (it is ticked last).
  * When no look decorator is ticked, the camera is left alone.
  *
- *   new look.Towards(direction.SOUTH, 50, child)   a direction (yaw) and pitch
+ *   new look.Towards(direction.SOUTH, 50, child)   a direction (yaw) and pitch (either can be a function, called every tick)
  *   new look.At(vec(10, 65, 20), child)         a position
  *   new look.At(() => target_or_null(), child)  a position worked out every tick; null: don't steer
  *   new look.Lock(child)                        keep looking where it looked when the child started
@@ -17,9 +17,8 @@ let wanted = null
 /** Looks towards a direction (yaw) and pitch while its child runs. */
 class Towards extends DecoratorNode {
     constructor(yaw, pitch, child) {
-        const angles = { yaw, pitch }
         super(() => {
-            wanted = angles
+            wanted = { yaw: resolve(yaw), pitch: resolve(pitch) }
         }, child)
     }
 }

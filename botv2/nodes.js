@@ -29,6 +29,16 @@ function resolve(value) {
     return typeof value === "function" ? value() : value
 }
 
+/** Tell the player node `name` failed with error `e`; with the debug setting on, with its stack trace. */
+function log_failure(name, e) {
+    Chat.log(`§c[bot] ${name} failed: ${e?.message ?? e}`)
+    if (!globalThis.config?.get("debug")) return
+    // a JS error has .stack; a Java exception thrown through JS has getStackTrace()
+    const stack = e?.stack
+        ?? (typeof e?.getStackTrace === "function" ? Array.from(e.getStackTrace()).map(String).join("\n") : null)
+    if (stack) Chat.log(`§7${stack}`)
+}
+
 /**
  * Runs a generator function: each yield is RUNNING for one tick.
  * Returning nothing counts as SUCCESS; return a Status to choose. A throw counts as FAILURE.
@@ -72,7 +82,7 @@ class ActionNode extends BaseNode {
         } catch (e) {
             this.generator = null
             this.error = e
-            Chat.log(`§c[bot] ${this.name} failed: ${e.message}`)
+            log_failure(this.name, e)
             return Status.FAILURE
         }
 
@@ -215,7 +225,7 @@ class DynamicNode extends BaseNode {
             try {
                 this.child = this.make() ?? null
             } catch (e) {
-                Chat.log(`§c[bot] ${this.make.name || "DynamicNode"} failed: ${e.message}`)
+                log_failure(this.make.name || "DynamicNode", e)
             }
             if (!this.child) return Status.FAILURE
         }
@@ -372,5 +382,106 @@ class ReactiveSequenceNode extends ReactiveCompositeNode {
 class ReactiveSelectorNode extends ReactiveCompositeNode {
     constructor(...children) {
         super(children, Status.FAILURE)
+    }
+}
+
+/**
+ * Shows `arg` (resolved each tick) while the debug setting is on: a vector as a small box at that
+ * spot, a vec.box as that box, anything else in chat. Returns `return_value` (also resolved)
+ * whether debug is on or not, so it can stay in the tree.
+ *
+ *   new DebugNode(() => tree_vec2_to_pos(next))       mark a position
+ *   new DebugNode(full_bounds, Status.RUNNING)        keep showing a box
+ */
+class DebugNode extends ActionNode {
+    constructor(arg, return_value = Status.SUCCESS) {
+        super();
+        this.arg = arg
+        this.return_value = return_value
+    }
+
+    run() {
+        if (config.get("debug")) {
+            const resolved = resolve(this.arg)
+            if (resolved instanceof vec.Vec) ui.mark_pos(resolved)
+            else if (resolved instanceof vec.Box) ui.mark_area(resolved)
+            else if (resolved !== null) logger.info(resolved)
+        }
+        return resolve(this.return_value)
+    }
+}
+
+/**
+ * Runs its child towards a goal, with the usual checks around it in one place:
+ *
+ *   condition   checked once at the start: whether to run at all (FAILURE if not)
+ *   goal        checked when the child finishes (either way): whether it worked. Without a goal,
+ *               the child's own SUCCESS counts. Not checked at the start by default: the bot is
+ *               blind, so a goal is often only known after acting.
+ *   goal_first  also check the goal at the start (after condition): reached already, SUCCESS
+ *               without running the child. Off by default.
+ *   goal_always also check the goal every tick, with proceed: once reached, the child is halted
+ *               and it's SUCCESS (for goals the bot can see while acting, like its position or
+ *               inventory). Off by default.
+ *   proceed    checked every tick: when it stops holding, the child is halted (FAILURE)
+ *   retry       when the child finished without reaching the goal, may it run again?
+ *               A number (that many retries), true (forever), false, or a function
+ *               (retries so far) => boolean. Each retry starts on the next tick.
+ *
+ * condition, proceed and goal are values or functions (see resolve).
+ *
+ *   new BehaviourNode({
+ *       condition: () => inventory.has(axe),
+ *       goal: () => tree_done(),
+ *       proceed: () => runner.time() - started < 30000,
+ *       retry: 2,
+ *   }, mine_tree)
+ */
+class BehaviourNode extends ActionNode {
+    constructor({ condition = true, proceed = true, goal = null, retry = 0, goal_first = false, goal_always = false } = {}, child = null) {
+        super()
+        this.condition = condition
+        this.proceed = proceed
+        this.goal = goal
+        this.goal_first = goal_first
+        this.goal_always = goal_always
+        this.retry = retry
+        this.child = child
+    }
+
+    /** Whether the goal is reached; `otherwise` when there's no goal. */
+    reached(otherwise) {
+        return this.goal === null ? otherwise : Boolean(resolve(this.goal))
+    }
+
+    /** Whether the child may run again after `retries` retries. */
+    may_retry(retries) {
+        const retry = this.retry
+        if (typeof retry === "function") return Boolean(retry(retries))
+        if (typeof retry === "number") return retries < retry
+        return Boolean(retry)
+    }
+
+    *run() {
+        if (!resolve(this.condition)) return Status.FAILURE
+        if (this.goal_first && this.reached(false)) return Status.SUCCESS
+
+        let retries = 0
+        try {
+            while (resolve(this.proceed)) {
+                if (this.goal_always && this.reached(false)) return Status.SUCCESS // the child is halted below
+
+                const status = tick_child(this)
+                if (status !== Status.RUNNING) {
+                    if (this.reached(status === Status.SUCCESS)) return Status.SUCCESS
+                    if (!this.may_retry(retries)) return Status.FAILURE
+                    retries++
+                }
+                yield
+            }
+            return Status.FAILURE
+        } finally {
+            this.child?.halt() // stopped by proceed, or this node was halted: the child too
+        }
     }
 }

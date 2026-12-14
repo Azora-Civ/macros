@@ -5,13 +5,23 @@
  *
  * The service loads this once: after editing, hold the key while idle to reload.
  */
+const {tree} = require("./farms/template");
 module.exports = {
     name: "Debug",
 
 
 
     tree: () => {
-        return null
+        return new ReactiveSequenceNode(
+            new world.StayJoined(world.current_world()),
+
+            tree_farm(vec.player(),
+                4, 5, SOUTH,
+                4, 5, EAST,
+                do_tree_basic(item("axe"), item("sapling"), 2000),
+                new ActionNode(() => {})
+            ),
+        )
     }
 }
 
@@ -40,30 +50,41 @@ module.exports = {
 //      |            rows x cols -> number of trees
 //      S
 function tree_farm(start, rows, row_offset, row_direction, cols, col_offset, col_direction, tree_node, drop_node) {
+    start = start.center()
+
     state = {
-        completed_tree: -1
+        completed_tree: -1,
     }
 
-    const bounds = vec.box(start, tree_vec2_to_pos(vec(rows-1, cols-1)))
+    const row_vec = direction.to_vec(row_direction).scale(row_offset)
+    const col_vec = direction.to_vec(col_direction).scale(col_offset)
 
-    function test_tree(pos) {
-        return
-    }
+    const first_tree_pos = tree_vec2_to_pos(vec.ZERO)
+    const far_tree_pos = tree_vec2_to_pos(vec(rows-1, cols-1, 0))
 
-    function mine_tree() {
-
-    }
+    const full_bounds = vec.box(start, far_tree_pos)
+    const tree_bounds = vec.box(first_tree_pos, far_tree_pos)
+    const tree_bounds_size = tree_bounds.size()
+    const last_id = rows * cols - 1
 
     function tree_vec2_to_pos(vector) {
         return start
-            .add(direction.to_vec(row_direction).mul(vector.x))
-            .add(direction.to_vec(col_direction).mul(vector.y))
+            .add(row_vec.scale(vector.x))
+            .add(col_vec.scale((vector.y+1)))
     }
 
     function pos_to_tree_vec2(vector) {
-        vector = vector.floor()
-        const rel = vector.sub(start)
-        const mapped = rel.mul()
+        // clamp to tree_bounds and floor
+        const in_box = tree_bounds.clamp(vector).floor()
+        // bring it into farm space such that 0,0 -> tree 0,0 (and 1,0 the next row, 0,1 the next col)
+        const ft_relative = in_box.sub(first_tree_pos.floor()).flat()
+        const farm_x = ft_relative.dot(row_vec) / (row_offset * row_offset)
+        const farm_y = ft_relative.dot(col_vec) / (col_offset * col_offset)
+        // ceil x
+        const x = Math.min(Math.ceil(farm_x), rows - 1)
+        // ceil y if x is even otherwise floor
+        const y = Math.min(Math.max(x % 2 === 0 ? Math.ceil(farm_y) : Math.floor(farm_y), 0), cols - 1)
+        return vec(x, y, 0)
     }
 
     function tree_vec2_to_id(vector) {
@@ -77,13 +98,79 @@ function tree_farm(start, rows, row_offset, row_direction, cols, col_offset, col
     }
 
     function tree_id_to_vec2(id) {
-        const x = id % cols
-        const rest = id - (x * cols)
-        const y = x % 2 === 0 ? rest : (cols - rest - 1)
+        if (id < 0) return start
+        if (id > last_id) id = last_id
+
+        const x = Math.floor(id / cols) // the row: every row has cols trees
+        const rest = id % cols // how far along that row
+        const y = x % 2 === 0 ? rest : (cols - rest - 1) // odd rows run back
         return vec(x, y, 0)
     }
 
-    return
+    function pos_to_id() {
+        const player_pos = vec.player().floor()
+        if (player_pos.same_block(start)) return -1
+        return tree_vec2_to_id(pos_to_tree_vec2(player_pos))
+    }
+
+    function tree_id_to_pos(id) {
+        if (id < 0) return start // -1: at start, like pos_to_id
+        return tree_vec2_to_pos(
+            tree_id_to_vec2(id)
+        )
+    }
+
+    const test_tree = null
+    const mine_tree = null
+    const walk_back = null
+
+    return new ReactiveSequenceNode(
+        new move.Within(full_bounds),
+        new ActionNode(() => {
+            state.local_tree_id = pos_to_id()
+            state.local_tree_pos = tree_id_to_pos(state.local_tree_id)
+            state.next_tree_id = state.local_tree_id + 1
+            state.next_tree_pos = tree_id_to_pos(state.next_tree_id)
+        }),
+        new ReactiveSelectorNode(
+            // move to start of next tree
+            new ReactiveSequenceNode(
+                new ConditionNode(() => state.local_tree_id === state.completed_tree && vec.player().same_block(state.local_tree_pos)),
+                new DebugNode(() => "Walking to tree: " + state.next_tree_id, Status.SUCCESS),
+                new NestNode(
+                    new look.Forward(),
+                    new input.Hold(ATTACK),
+                    new move.To(() => state.next_tree_pos)
+                ),
+
+            ),
+            // move to base of next tree
+            new ReactiveSequenceNode(
+                new ConditionNode(() => state.local_tree_id === state.completed_tree + 1 && !vec.player().same_block(state.local_tree_pos)),
+                new DebugNode(() => "Starting tree: " + state.local_tree_id, Status.SUCCESS),
+                new NestNode(
+                    new look.At(() => state.local_tree_pos.add(vec(0,1,0))),
+                    new inventory.Holding(item("axe"), 0),
+                    new input.Hold(ATTACK),
+                    new move.To(() => state.local_tree_pos)
+                ),
+            ),
+            // mine rest of tree and mark complete
+            new ReactiveSequenceNode(
+                new ConditionNode(() => state.local_tree_id === state.completed_tree + 1 && vec.player().same_block(state.local_tree_pos)),
+                new DebugNode(() => "Mining tree: " + state.local_tree_id, Status.SUCCESS),
+                new SequenceNode(
+                    tree_node,
+                    new ActionNode(() => {
+                        state.completed_tree = state.local_tree_id
+                    })
+                ),
+            ),
+            new DebugNode("Ran out of options!", Status.SUCCESS)
+        ),
+        new DebugNode(null, Status.RUNNING)
+        //new ActionNode(() => (state.completed_tree === last_id && state.local_tree_id === -1) ? Status.SUCCESS : Status.RUNNING)
+    )
 }
 
 
@@ -92,30 +179,34 @@ function tree_farm(start, rows, row_offset, row_direction, cols, col_offset, col
 function do_tree_basic(axe, sapling, mine_time) {
     const state = {}
 
-    return new ReactiveSequenceNode(
-        new move.Within(() => {
-            state.position ??= move.origin()
-            state.box ??= vec.box(state.position)
-            return state.box
+    return new SequenceNode(
+        // clean state
+        new ActionNode(() => {
+            state.position = move.origin()
+            state.box = vec.box(state.position)
         }),
-        new SequenceNode(
-            // mine top
-            new NestNode(
-                new move.Steer(() => state.pos),
-                new inventory.Holding(axe, 0),
-                new look.Towards(direction.of_player, -90),
-                new input.Hold(ATTACK),
-                new wait.Millis(mine_time)
-            ),
+        // run
+        new ReactiveSequenceNode(
+            new move.Within(() => state.box),
+            new SequenceNode(
+                // mine top
+                new NestNode(
+                    new move.Steer(() => state.pos),
+                    new inventory.Holding(axe, 0),
+                    new look.Towards(direction.of_player, -90),
+                    new input.Hold(ATTACK),
+                    new wait.Millis(mine_time)
+                ),
 
-            // replant
-            new NestNode(
-                new move.Steer(() => state.pos),
-                new inventory.Holding(sapling, 1),
-                new look.Towards(direction.of_player, 90),
-                new input.Hold(USE),
-                new wait.Millis(200)
-            ),
+                // replant
+                new NestNode(
+                    new move.Steer(() => state.pos),
+                    new inventory.Holding(sapling, 1),
+                    new look.Towards(direction.of_player, 90),
+                    new input.Hold(USE),
+                    new wait.Millis(200)
+                ),
+            )
         )
     )
 }

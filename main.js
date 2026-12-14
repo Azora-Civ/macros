@@ -1,17 +1,22 @@
 /*
  * The script key (run.js starts this). Measures the press itself, so the timing is the same
- * whatever the bot is doing, and tells the bot service (botv2/service.js) what happened:
+ * whatever the bot is doing:
  *
- *   press            idle: look for a farm here and run it; running: pause / resume
- *   hold 1 second    running: force quit it; idle: restart the service (reloads the bot's code)
+ *   press            /bot start: idle: look for a farm here and run it; running: pause / resume
+ *   hold 1 second    restart the bot service (botv2/service.js): force quits whatever runs, and
+ *                    reloads the bot's code
+ *
+ * With the "debug" setting on, a press while idle restarts the service first, so code edits apply.
  *
  * A hold fires at 1 s, there's no need to let go. The service is registered and started here if
- * it isn't yet. If it doesn't respond to a hold, it's restarted, which also force quits a hung bot.
+ * it isn't yet.
  */
 const signals = require("./botv2/signals.js")
+const config = require("./botv2/lib/config.js")
 
 const HOLD_MS = 1000
-const ACK_MS = 2000
+/** How long a (re)started service may take to load. */
+const LOAD_MS = 6000
 
 const services = JsMacros.getServiceManager()
 const SERVICE = signals.SERVICE_NAME
@@ -30,7 +35,7 @@ function is_hold() {
 
 /**
  * Make sure the bot service is registered to this copy of the bot, enabled (so it starts with
- * the game) and running. Returns whether it was already running.
+ * the game) and running.
  */
 function ensure_service() {
     const Paths = Java.type("java.nio.file.Paths")
@@ -46,11 +51,10 @@ function ensure_service() {
     }
 
     const is_up = () => ["ENABLED", "RUNNING"].includes(String(services.status(SERVICE)))
-    if (is_up()) return true
+    if (is_up()) return
     services.enableService(SERVICE)
     if (!is_up()) services.startService(SERVICE)
     services.save()
-    return false
 }
 
 function restart() {
@@ -58,21 +62,26 @@ function restart() {
     Chat.log("[azora] Restarted the bot.")
 }
 
-require("./update_run.js")()
-const was_running = ensure_service()
-const type = is_hold() ? "hold" : "press"
-
-if (type === "hold" && signals.status() === "idle") {
-    restart()
-} else {
-    const id = signals.send(type)
-    // a service that was just started needs a moment to load before it sees the request
-    if (!signals.wait_for_ack(id, was_running ? ACK_MS : ACK_MS * 3)) {
-        if (type === "hold") {
-            Chat.log("§c[azora] The bot isn't responding.")
-            restart()
-        } else {
-            Chat.log("§c[azora] The bot isn't responding. Hold the key for a second to restart it.")
-        }
+/** Wait up to `ms` until `done()`; whether it happened. */
+function wait_until(done, ms) {
+    const until = Time.time() + ms
+    while (Time.time() < until) {
+        if (done()) return true
+        Time.sleep(20)
     }
+    return false
+}
+
+require("./update_run.js")()
+ensure_service()
+
+if (is_hold()) {
+    restart() // force quits whatever runs, and reloads the bot's code
+} else {
+    // debugging: reload the bot's code on every start, so edits apply without holding first
+    if (signals.status() === "idle" && config.get("debug")) restart()
+
+    // the service sets its status once its commands are registered
+    if (wait_until(() => signals.status() !== null, LOAD_MS)) Chat.say("/bot start")
+    else Chat.log("§c[azora] The bot service didn't start. Hold the key for a second to restart it.")
 }

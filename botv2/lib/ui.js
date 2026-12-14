@@ -13,6 +13,7 @@
  *   - the target move is walking to, with a line from the player to it
  *   - the box of every move.Within check: green when inside, red when not; shown for a second
  *     after its last check, so a once-checked box is still visible
+ *   - positions and boxes marked with ui.mark_pos / a DebugNode (yellow)
  */
 
 const PANEL_MARGIN = 6 // from the screen edge
@@ -104,19 +105,35 @@ function draw_panel() {
 let world_draw = null
 let target_line = null
 let target_box = null
-/** box.toString() -> { box, inside, until, element } */
+/** "min max" -> { min, max, color, until, element } */
 const marks = new Map()
 
 /** Show a Within box for a while: green when the player is inside, red when not. */
 function mark_box(box, inside) {
-    const key = box.toString()
-    const mark = marks.get(key)
+    mark_area(box, inside ? 0x00FF00 : 0xFF0000)
+}
+
+/** Show a vec.box (its whole blocks) for a while: for debugging boxes. */
+function mark_area(box, color = 0xFFFF00) {
+    mark(box.min, box.max.add(vec(1, 1, 1)), color)
+}
+
+/** Show a small box at `pos` (smaller than a block) for a while: for debugging positions. */
+function mark_pos(pos, color = 0xFFFF00) {
+    const p = vec.from(pos)
+    mark(p.sub(vec(0.15, 0.15, 0.15)), p.add(vec(0.15, 0.15, 0.15)), color)
+}
+
+/** Show the box from `min` to `max` (exact corners) in `color` for MARK_MS after the last call. */
+function mark(min, max, color) {
+    const key = `${min} ${max}`
+    const existing = marks.get(key)
     const until = Time.time() + MARK_MS
-    if (mark && mark.inside === inside) {
-        mark.until = until
+    if (existing && existing.color === color) {
+        existing.until = until
     } else {
-        if (mark?.element) world_draw?.removeBox(mark.element)
-        marks.set(key, { box, inside, until, element: null })
+        if (existing?.element) world_draw?.removeBox(existing.element)
+        marks.set(key, { min, max, color, until, element: null })
     }
 }
 
@@ -154,9 +171,7 @@ function draw_world() {
 
     // Within boxes
     for (const mark of marks.values()) {
-        if (mark.element) continue
-        const color = mark.inside ? 0x00FF00 : 0xFF0000
-        mark.element = add_box(mark.box.min, mark.box.max.add(vec(1, 1, 1)), color, 30)
+        if (!mark.element) mark.element = add_box(mark.min, mark.max, mark.color, 30)
     }
 
     // the move target: a small box at its floor, and a line from the player to it
@@ -190,8 +205,19 @@ function apply() {
 
 runner.actions.push(apply)
 
+/** Remove everything drawn right away: the panel, the move target, the Within boxes. */
+function clear() {
+    lines = []
+    draw_panel() // no lines: removes the panel
+    marks.clear()
+    clear_world()
+}
+
 module.exports = Object.assign(ui, {
     Line,
     line,
     mark_box,
+    mark_pos,
+    mark_area,
+    clear,
 })

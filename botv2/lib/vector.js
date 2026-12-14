@@ -18,8 +18,12 @@ class Vec {
     sub(o) { return new Vec(this.x - o.x, this.y - o.y, this.z - o.z) }
     /** Component-wise multiply. */
     mul(o) { return new Vec(this.x * o.x, this.y * o.y, this.z * o.z) }
+    /** Component-wise divide. */
+    div(o) { return new Vec(this.x / o.x, this.y / o.y, this.z / o.z) }
     scale(s) { return new Vec(this.x * s, this.y * s, this.z * s) }
     neg() { return this.scale(-1) }
+    /** Each component made positive. */
+    abs() { return new Vec(Math.abs(this.x), Math.abs(this.y), Math.abs(this.z)) }
 
     dot(o) { return this.x * o.x + this.y * o.y + this.z * o.z }
     cross(o) {
@@ -98,6 +102,20 @@ class Box {
             Math.max(this.min.z - p.z, 0, p.z - max.z),
         )
         return d.length()
+    }
+
+    /**
+     * The point in the box closest to `pos`: `pos` itself when inside. It stays within the
+     * box's blocks, so clamp(pos).floor() is always one of them.
+     */
+    clamp(pos) {
+        const p = vec.from(pos)
+        const far = this.max.add(new Vec(1, 1, 1)).sub(new Vec(1e-9, 1e-9, 1e-9)) // just inside the last block
+        return new Vec(
+            Math.min(Math.max(p.x, this.min.x), far.x),
+            Math.min(Math.max(p.y, this.min.y), far.y),
+            Math.min(Math.max(p.z, this.min.z), far.z),
+        )
     }
 
     /** How many blocks it spans along each axis. */
