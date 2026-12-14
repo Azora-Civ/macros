@@ -7,7 +7,7 @@
 // - row/col specs: direction, number, and offset between rows/cols. NOTE: row_direction specifies what direction to go to increase the row number
 // - wood: the kind of tree, e.g. "oak": gives the sapling to replant and the items to drop
 // - axe: what to chop with
-// - options: { logs } passed on to tasks.tree_basic, which mines each tree. It can be assumed that it only really fails because it lacks items (no axe or no sapling to replant)
+// - options: { logs, chop } passed on to tasks.tree_basic, which mines each tree (acacia: tasks.chop_acacia by default). It can be assumed that it only really fails because it lacks items (no axe or no sapling to replant)
 // At the end of a row, or when the inventory is full, it drops the logs, leaves, sticks and apples (uncompacted, unnamed)
 // it tracks the id of up to which tree it has farmed
 // To check a tree: walk into the tree while mining the second log (enough to use direction and pitch=0 rather than block position)
@@ -26,12 +26,14 @@
 //  |   T - T - T    | -> walkway with col_offset distance between each tree and col_direction
 //      |            rows x cols -> number of trees
 //      S
-function tree_farm(start, rows, row_offset, row_direction, cols, col_offset, col_direction, wood, axe, { logs = 3 } = {}) {
+function tree_farm(start, rows, row_offset, row_direction, cols, col_offset, col_direction, wood, axe, { logs = 3, chop = null } = {}) {
     start = start.center()
 
     const plain = (id) => item(id).compacted(false).named(false)
     const sapling = plain(`${wood}_sapling`)
     const drops = [plain(`${wood}_log`), plain(`${wood}_leaves`), plain("stick"), plain("minecraft:apple")]
+    // how to chop one tree (a function building the node; null: straight up, see tasks.tree_basic)
+    if (chop === null && wood === "acacia") chop = () => tasks.chop_acacia(axe, { log: plain("acacia_log") })
 
     const state = {
         completed_tree: -1,
@@ -140,6 +142,7 @@ function tree_farm(start, rows, row_offset, row_direction, cols, col_offset, col
         const local_state = {}
         const tree_node = tasks.tree_basic(axe, sapling, {
             logs,
+            chop: chop?.() ?? null,
             center: tree_bounds.center(),
             drop: () => local_state.target_id % cols === cols - 1 || inventory_full() ? drops : null,
         })

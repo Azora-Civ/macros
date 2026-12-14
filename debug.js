@@ -16,7 +16,7 @@ module.exports = {
         const farm = tasks.tree_farm(start,
             4, 5, SOUTH,
             4, 5, EAST,
-            "oak", item("axe"),
+            "oak", item.tools.axe,
         )
         // the frame (tasks.job) asks for help when this fails, saying what's missing
         return new BehaviourNode({ retry: 3 }, new SelectorNode(

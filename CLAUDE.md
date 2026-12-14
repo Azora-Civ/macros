@@ -62,6 +62,8 @@ as-is) and starts `main.js`.
   `run(arg)` returning a node runs it as a job. **Farms** (`farms/`): `{ name, area, tree }`;
   `farms.build` runs the tree inside `tasks.job` (stay joined, announce started/finished, eat,
   health/stuck guards, ask for help via `help.describe`, log out), so a tree is only the work.
+  Farms in layers (lodestone elevators) are made with `farms/layered.js` (`layer(start)` written
+  once); `/bot layered <mask>` runs several. Building helpers (bridge, pillar, place) are in `lib/build.js`.
   **Tasks** (`tasks/`): parameterised behaviours farms build on. Each folder has a
   `template.js`.
 - **Config**: definitions in `config.js`, values in `config/jsMacros/azora_data/config.json`

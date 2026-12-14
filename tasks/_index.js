@@ -14,13 +14,29 @@
 const deposit = require("./deposit")
 const withdraw = require("./withdraw")
 const job = require("./job")
+const watch_for = require("./watch_for")
+const xp_up = require("./xp_up")
+const enchant_all = require("./enchant_all")
+const walk = require("./walk")
+const build_tree_farm = require("./build_tree_farm")
+const build_melon_bed = require("./build_melon_bed")
+const build_item_collect = require("./build_item_collect")
 const tree_farm = require("./tree_farm")
 const tree_basic = require("./tree_basic")
+const chop_acacia = require("./chop_acacia")
 
 globalThis.tasks = {
     deposit,
     withdraw,
     job,
+    watch_for,
+    xp_up,
+    enchant_all,
+    walk,
+    build_tree_farm,
+    build_melon_bed,
+    build_item_collect,
     tree_farm,
-    tree_basic
+    tree_basic,
+    chop_acacia,
 }

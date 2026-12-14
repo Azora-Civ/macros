@@ -22,6 +22,13 @@ const COMMANDS = [
     "config",
     "farms",
     "status",
+    "layered",
+    "level_up",
+    "enchant",
+    "build/tree_farm",
+    "build/melon_bed",
+    "build/item_collect",
+    "membership_check",
 ]
 
 const manager = Chat.getCommandManager()

@@ -24,14 +24,23 @@ declare const citadel: typeof import("../lib/citadel")
 declare const progress: typeof import("../lib/progress")
 declare const ui: typeof import("../lib/ui")
 declare const help: typeof import("../lib/help")
+declare const build: typeof import("../lib/build")
 
 // tasks: tasks/_index.js
 declare const tasks: {
     deposit: typeof import("../tasks/deposit")
     tree_farm: typeof import("../tasks/tree_farm")
     tree_basic: typeof import("../tasks/tree_basic")
+    chop_acacia: typeof import("../tasks/chop_acacia")
     withdraw: typeof import("../tasks/withdraw")
     job: typeof import("../tasks/job")
+    watch_for: typeof import("../tasks/watch_for")
+    xp_up: typeof import("../tasks/xp_up")
+    enchant_all: typeof import("../tasks/enchant_all")
+    walk: typeof import("../tasks/walk")
+    build_tree_farm: typeof import("../tasks/build_tree_farm")
+    build_melon_bed: typeof import("../tasks/build_melon_bed")
+    build_item_collect: typeof import("../tasks/build_item_collect")
 }
 
 // runner.js
@@ -57,3 +66,4 @@ declare const SNEAK: "key.sneak"
 declare const SPRINT: "key.sprint"
 declare const ATTACK: "key.attack"
 declare const USE: "key.use"
+declare const PICK: "key.pickItem"

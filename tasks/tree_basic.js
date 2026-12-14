@@ -8,12 +8,14 @@
  *
  * @param {any} axe what to chop with
  * @param {any} sapling what to replant
- * @param {{ logs?: number | (() => number), drop?: any[] | null | (() => any[] | null), center?: {x: number, y: number, z: number} | null }} [options]
+ * @param {{ logs?: number | (() => number), drop?: any[] | null | (() => any[] | null), center?: {x: number, y: number, z: number} | null, chop?: BaseNode | null }} [options]
  *   logs: how many logs to mine up top (default 3); drop: items to throw away after replanting
- *   (none: nothing); center: what to throw towards (default: the way the player faces).
+ *   (none: nothing); center: what to throw towards (default: the way the player faces);
+ *   chop: how to chop the tree, for trees that aren't a straight trunk (e.g. tasks.chop_acacia);
+ *   by default it mines `logs` logs straight up.
  *   logs and drop may be functions, resolved each time the node starts.
  */
-module.exports = function tree_basic(axe, sapling, { logs = 3, drop = null, center = null } = {}) {
+module.exports = function tree_basic(axe, sapling, { logs = 3, drop = null, center = null, chop = null } = {}) {
     const state = {}
 
     /** The ordinal (diagonal) yaw closest to pointing at `center`. */
@@ -36,7 +38,7 @@ module.exports = function tree_basic(axe, sapling, { logs = 3, drop = null, cent
             new move.Within(() => state.box),
             new SequenceNode(
                 // mine top
-                new NestNode(
+                chop ?? new NestNode(
                     new move.Steer(() => state.position),
                     new inventory.Holding(axe, 0),
                     new look.Towards(direction.of_player, -90),

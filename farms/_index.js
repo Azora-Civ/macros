@@ -1,14 +1,24 @@
 /*
  * Every farm the script key can start. Copy template.js to add one, then list it here.
  * A press looks for the farm whose area the player stands in, or else the closest one
- * within NEARBY blocks.
+ * within NEARBY blocks. Farms in layers are made with layered.js.
+ */
+
+/**
+ * @typedef {{ name: string, area: InstanceType<typeof vec.Box>, tree: () => BaseNode,
+ *     job_name?: () => string, announce?: boolean, logout?: boolean, food?: any }} Farm
  */
 module.exports = {
     NEARBY: 8,
 
-    /** @type {{name: string, area: InstanceType<typeof vec.Box>, tree: () => BaseNode}[]} */
+    /** @type {Farm[]} */
     list: [
-        // require("./oak"),
+        require("./badlands_oak"),
+        require("./savanna_oak"),
+        require("./df_jungle"),
+        require("./savanna_acacia"),
+        require("./savanna_melon"),
+        ...require("./bleeze"),
     ],
 
     /** The farm at `pos`: the one it's in, else the closest within NEARBY; or null. */
@@ -30,7 +40,7 @@ module.exports = {
      * ask for help, ...). The farm's own fields (announce, logout, food, ...) are the options.
      */
     build(farm) {
-        return tasks.job(farm.name, farm.tree(), farm)
+        return tasks.job(farm.job_name?.() ?? farm.name, farm.tree(), farm)
     },
 
     /** The farm called `name` (case ignored), or null. */
