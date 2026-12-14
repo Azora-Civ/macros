@@ -21,38 +21,11 @@ module.exports = function chop_acacia(axe, { log = item("acacia_log"), hoe = ite
     /** The spot `right` of the trunk and `up`, on side `facing`. */
     const spot = (facing, right, up) => () => direction.relative_to(state.origin, facing, 0, right, up)
 
-    /** Hit `target` with `tool` (hotbar `slot`) for `ms`. */
-    const hit = (tool, slot, ms, target) => new NestNode(
-        new move.Steer(() => state.origin),
-        new look.At(target),
-        new inventory.Holding(tool, slot),
-        new input.Hold(ATTACK),
-        new wait.Millis(ms),
-    )
+    /** Clear the leaf in front of `target` (hoe), and chop logs on that ray until pick-block finds none. */
+    const mine_logs = (target, sneak = false) => new mining.Clear(target, { log, axe, hoe, sneak, origin: () => state.origin })
 
-    /** Clear the leaves at `target`, and chop the log there until pick-block finds none. */
-    function mine_logs(target) {
-        const s = {}
-        return new BehaviourNode({
-            condition: () => { s.clear = false; return true },
-            goal: () => s.clear,
-            repeat: 10,
-        }, new SequenceNode(
-            hit(hoe, 2, 75, target),
-            new SelectorNode(
-                new SequenceNode(
-                    new NestNode(new move.Steer(() => state.origin), new look.At(target), new inventory.Picks(log)),
-                    hit(axe, 0, 425, target),
-                ),
-                new ActionNode(() => { s.clear = true }),
-            ),
-        ))
-    }
-
-    const rings = RINGS.map(([right, up, sneak]) => {
-        const sides = new SequenceNode(...[NORTH, EAST, SOUTH, WEST].map(facing => mine_logs(spot(facing, right, up))))
-        return sneak ? new input.Hold(SNEAK, sides) : sides
-    })
+    const rings = RINGS.map(([right, up, sneak]) =>
+        new SequenceNode(...[NORTH, EAST, SOUTH, WEST].map(facing => mine_logs(spot(facing, right, up), sneak))))
 
     return new SequenceNode(
         new ActionNode(() => { state.origin = move.origin() }),

@@ -13,11 +13,7 @@ module.exports = {
     tree: () => {
         const start = vec.player()
         const chest = start.add(vec(-1, 0, 0)) // TODO: the restock chest, next to start
-        const farm = tasks.tree_farm(start,
-            4, 5, SOUTH,
-            4, 5, EAST,
-            "oak", item.tools.axe,
-        )
+        const farm = tasks.tree_farm(start, 1, 5, SOUTH, 2, 8, EAST, "dark_oak", item.tools.axe, { trunk: [EAST, SOUTH] })
         // the frame (tasks.job) asks for help when this fails, saying what's missing
         return new BehaviourNode({ retry: 3 }, new SelectorNode(
             farm, // fails back at start when out of saplings or axes: the retry restocks

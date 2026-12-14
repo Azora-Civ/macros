@@ -20,6 +20,11 @@ as-is) and starts `main.js`.
 - **The bot is blind.** Never use `World.getBlock` or any other world/block reads: they are not
   allowed on the server. The bot only knows its own inventory, position and what the server sends
   (chat, scoreboard, open menus). Decide things by acting (e.g. "could I walk into it?").
+- **Pick-block means a ray, not a block.** A pick-block hit only says the *first* block on the
+  ray is that item; under lag often a closer one that came back. Never model a shape (a tree's
+  height, shift, branches) from such samples: check each direction directly by mining until the
+  ray is empty (`mining.Clear`), and bound every wait by something the bot knows (its position,
+  its inventory). See `tasks/chop_dark_oak.js`.
 - **Never depend on `old/`.** It holds the previous bot, kept only as inspiration; it is not
   shipped in releases and will be deleted.
 - **Globals over requires.** The user wants simple code with full IDE type awareness. A global

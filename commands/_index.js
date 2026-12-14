@@ -52,6 +52,7 @@ function run(cmd, ctx) {
         if (tree instanceof BaseNode) service.start(cmd.name, tree)
     } catch (e) {
         Chat.log(`§c[bot] ${cmd.name}: ${e.message}`)
+        report_error(`/bot ${cmd.name}`, e)
     }
 }
 

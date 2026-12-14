@@ -3,19 +3,23 @@
  * to drop, throws it diagonally (an ordinal yaw) towards `center`, so it doesn't land on a walkway.
  */
 
+/** How high a chop may climb above where it started. */
+const HEIGHT = 16
+
 /**
  * Mines the tree at the bot's position, replants it, and drops items.
  *
  * @param {any} axe what to chop with
  * @param {any} sapling what to replant
- * @param {{ logs?: number | (() => number), drop?: any[] | null | (() => any[] | null), center?: {x: number, y: number, z: number} | null, chop?: BaseNode | null }} [options]
+ * @param {{ logs?: number | (() => number), drop?: any[] | null | (() => any[] | null), center?: {x: number, y: number, z: number} | null, chop?: BaseNode | null, plant?: BaseNode | null }} [options]
  *   logs: how many logs to mine up top (default 3); drop: items to throw away after replanting
  *   (none: nothing); center: what to throw towards (default: the way the player faces);
  *   chop: how to chop the tree, for trees that aren't a straight trunk (e.g. tasks.chop_acacia);
- *   by default it mines `logs` logs straight up.
+ *   by default it mines `logs` logs straight up; plant: how to replant (e.g. tasks.plant_square
+ *   for a 2x2), by default one sapling below.
  *   logs and drop may be functions, resolved each time the node starts.
  */
-module.exports = function tree_basic(axe, sapling, { logs = 3, drop = null, center = null, chop = null } = {}) {
+module.exports = function tree_basic(axe, sapling, { logs = 3, drop = null, center = null, chop = null, plant = null } = {}) {
     const state = {}
 
     /** The ordinal (diagonal) yaw closest to pointing at `center`. */
@@ -29,7 +33,8 @@ module.exports = function tree_basic(axe, sapling, { logs = 3, drop = null, cent
         // clean state
         new ActionNode(() => {
             state.position = move.origin()
-            state.box = vec.box(state.position)
+            // its column: a chop may climb (tasks.chop_dark_oak pillars up)
+            state.box = vec.box(state.position, state.position.add(vec(0, HEIGHT, 0)))
             state.logs = resolve(logs)
             state.drop = resolve(drop) ?? []
         }),
@@ -47,7 +52,7 @@ module.exports = function tree_basic(axe, sapling, { logs = 3, drop = null, cent
                 ),
 
                 // replant
-                new NestNode(
+                plant ?? new NestNode(
                     new move.Steer(() => state.position),
                     new inventory.Holding(sapling, 1),
                     new look.Towards(direction.of_player, 90),

@@ -55,15 +55,34 @@ function resolve(value) {
     return typeof value === "function" ? value() : value
 }
 
-/** Tell the player node `name` failed with error `e`; with the debug setting on, with its stack trace. */
+/** The stack trace of `e`, or null: a JS error has .stack, a Java exception getStackTrace(). */
+function stack_of(e) {
+    return e?.stack
+        ?? (typeof e?.getStackTrace === "function" ? Array.from(e.getStackTrace()).map(String).join("\n") : null)
+}
+
+/**
+ * With the debug setting on: shows the stack trace of error `e` (in `name`) in chat, and copies
+ * the message and the stack trace to the clipboard, ready to paste.
+ */
+function report_error(name, e) {
+    if (!globalThis.config?.get("debug")) return
+    const message = `${name} failed: ${e?.message ?? e}`
+    const stack = stack_of(e)
+    if (stack) Chat.log(`§7${stack}`)
+    try {
+        Client.setClipboard(stack ? `${message}\n${stack}` : message)
+        Chat.log("§7[bot] (copied to the clipboard)")
+    } catch (copy_error) {
+        // no clipboard (e.g. headless): the chat has it
+    }
+}
+
+/** Tell the player node `name` failed with error `e`; with the debug setting on, see report_error. */
 function log_failure(name, e) {
     Chat.log(`§c[bot] ${name} failed: ${e?.message ?? e}`)
     globalThis.help?.failed(name, e) // remembered, to say what went wrong when asking for help
-    if (!globalThis.config?.get("debug")) return
-    // a JS error has .stack; a Java exception thrown through JS has getStackTrace()
-    const stack = e?.stack
-        ?? (typeof e?.getStackTrace === "function" ? Array.from(e.getStackTrace()).map(String).join("\n") : null)
-    if (stack) Chat.log(`§7${stack}`)
+    report_error(name, e)
 }
 
 /**
@@ -142,6 +161,23 @@ class ActionNode extends BaseNode {
     halt() {
         this.generator?.return()
         this.generator = null
+    }
+}
+
+/**
+ * Runs `node` to the end from inside an ActionNode's generator, one tick per yield, and gives
+ * its status. For steps whose order is decided while running (loops, retries). When the
+ * generator is stopped early (halted), the node is halted too.
+ *
+ *   const status = yield* run_node(new wait.Millis(500))
+ */
+function* run_node(node) {
+    let status = Status.RUNNING
+    try {
+        while ((status = tick_node(node)) === Status.RUNNING) yield
+        return status
+    } finally {
+        if (status === Status.RUNNING) node.halt()
     }
 }
 

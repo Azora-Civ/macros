@@ -24,6 +24,8 @@ const build_item_collect = require("./build_item_collect")
 const tree_farm = require("./tree_farm")
 const tree_basic = require("./tree_basic")
 const chop_acacia = require("./chop_acacia")
+const chop_dark_oak = require("./chop_dark_oak")
+const plant_square = require("./plant_square")
 
 globalThis.tasks = {
     deposit,
@@ -39,4 +41,6 @@ globalThis.tasks = {
     tree_farm,
     tree_basic,
     chop_acacia,
+    chop_dark_oak,
+    plant_square,
 }

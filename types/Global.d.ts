@@ -32,6 +32,8 @@ declare const tasks: {
     tree_farm: typeof import("../tasks/tree_farm")
     tree_basic: typeof import("../tasks/tree_basic")
     chop_acacia: typeof import("../tasks/chop_acacia")
+    chop_dark_oak: typeof import("../tasks/chop_dark_oak")
+    plant_square: typeof import("../tasks/plant_square")
     withdraw: typeof import("../tasks/withdraw")
     job: typeof import("../tasks/job")
     watch_for: typeof import("../tasks/watch_for")

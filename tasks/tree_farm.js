@@ -7,7 +7,7 @@
 // - row/col specs: direction, number, and offset between rows/cols. NOTE: row_direction specifies what direction to go to increase the row number
 // - wood: the kind of tree, e.g. "oak": gives the sapling to replant and the items to drop
 // - axe: what to chop with
-// - options: { logs, chop } passed on to tasks.tree_basic, which mines each tree (acacia: tasks.chop_acacia by default). It can be assumed that it only really fails because it lacks items (no axe or no sapling to replant)
+// - options: { logs, chop, plant, trunk } passed on to tasks.tree_basic, which mines each tree (see WOODS at the bottom: acacia and dark_oak chop their own way; dark_oak needs `trunk`, the directions from the tree's spot to the rest of its 2x2). It can be assumed that it only really fails because it lacks items (no axe or no sapling to replant)
 // At the end of a row, or when the inventory is full, it drops the logs, leaves, sticks and apples (uncompacted, unnamed)
 // it tracks the id of up to which tree it has farmed
 // To check a tree: walk into the tree while mining the second log (enough to use direction and pitch=0 rather than block position)
@@ -26,14 +26,16 @@
 //  |   T - T - T    | -> walkway with col_offset distance between each tree and col_direction
 //      |            rows x cols -> number of trees
 //      S
-function tree_farm(start, rows, row_offset, row_direction, cols, col_offset, col_direction, wood, axe, { logs = 3, chop = null } = {}) {
+function tree_farm(start, rows, row_offset, row_direction, cols, col_offset, col_direction, wood, axe, { logs = 3, chop = null, plant = null, trunk = null } = {}) {
     start = start.center()
 
-    const plain = (id) => item(id).compacted(false).named(false)
     const sapling = plain(`${wood}_sapling`)
     const drops = [plain(`${wood}_log`), plain(`${wood}_leaves`), plain("stick"), plain("minecraft:apple")]
-    // how to chop one tree (a function building the node; null: straight up, see tasks.tree_basic)
-    if (chop === null && wood === "acacia") chop = () => tasks.chop_acacia(axe, { log: plain("acacia_log") })
+    // how this wood is chopped and replanted, and what a tree takes (see WOODS)
+    const kind = WOODS[wood]?.({ wood, axe, sapling, trunk }) ?? {}
+    chop ??= kind.chop ?? null // a function building the node; null: straight up, see tasks.tree_basic
+    plant ??= kind.plant ?? null // likewise; null: one sapling below
+    const per_tree = { saplings: 1, axe_uses: null, hoe_uses: 0, ...kind.per_tree }
 
     const state = {
         completed_tree: -1,
@@ -45,7 +47,7 @@ function tree_farm(start, rows, row_offset, row_direction, cols, col_offset, col
     const first_tree_pos = tree_vec2_to_pos(vec.ZERO)
     const far_tree_pos = tree_vec2_to_pos(vec(rows-1, cols-1, 0))
 
-    const full_bounds = vec.box(start, far_tree_pos)
+    const full_bounds = vec.box(start, far_tree_pos.add(vec(0, 16, 0))) // high enough for a chop that climbs
     const tree_bounds = vec.box(first_tree_pos, far_tree_pos)
     const tree_bounds_size = tree_bounds.size()
     const last_id = rows * cols - 1
@@ -143,6 +145,7 @@ function tree_farm(start, rows, row_offset, row_direction, cols, col_offset, col
         const tree_node = tasks.tree_basic(axe, sapling, {
             logs,
             chop: chop?.() ?? null,
+            plant: plant?.() ?? null,
             center: tree_bounds.center(),
             drop: () => local_state.target_id % cols === cols - 1 || inventory_full() ? drops : null,
         })
@@ -266,14 +269,40 @@ function tree_farm(start, rows, row_offset, row_direction, cols, col_offset, col
     // for whoever restocks, outside: inventory.missing(farm.needs()) is the shortfall
     /** Trees still to do this harvest (all of them once a harvest is done). */
     node.remaining = () => last_id - state.completed_tree
-    /** What the rest of the harvest needs: a sapling and about logs + 1 axe uses per tree. */
+    /** What the rest of the harvest needs: saplings, axe uses (about logs + 1) and hoe uses per tree. */
     node.needs = () => item.list(
-        sapling.times(node.remaining()),
-        item.of(axe).uses(node.remaining() * (resolve(logs) + 1)),
+        sapling.times(node.remaining() * per_tree.saplings),
+        item.of(axe).uses(node.remaining() * (per_tree.axe_uses ?? resolve(logs) + 1)),
+        ...(per_tree.hoe_uses > 0 ? [item.tools.hoe.uses(node.remaining() * per_tree.hoe_uses)] : []),
     )
     return node
 }
 
+
+/** An item, uncompacted and unnamed. */
+function plain(id) {
+    return item(id).compacted(false).named(false)
+}
+
+/**
+ * Woods that aren't chopped straight up, by name: given { wood, axe, sapling, trunk }, how to
+ * chop and replant one tree (functions building the nodes) and what a tree takes (per_tree:
+ * saplings, axe_uses, hoe_uses; estimates, for farm.needs()).
+ */
+const WOODS = {
+    acacia: ({ axe }) => ({
+        chop: () => tasks.chop_acacia(axe, { log: plain("acacia_log") }),
+        per_tree: { hoe_uses: 20 },
+    }),
+    dark_oak: ({ axe, sapling, trunk }) => {
+        if (!trunk) throw new Error("A dark oak farm needs `trunk`: the two directions from the tree's spot to the rest of its 2x2")
+        return {
+            chop: () => tasks.chop_dark_oak(axe, { trunk, log: plain("dark_oak_log") }),
+            plant: () => tasks.plant_square(sapling, trunk),
+            per_tree: { saplings: 4, axe_uses: 50, hoe_uses: 80 },
+        }
+    },
+}
 
 /** Whether every main and hotbar slot holds something. */
 function inventory_full() {

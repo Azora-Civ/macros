@@ -76,6 +76,7 @@ const runner = {
             if (status === Status.RUNNING) status = Status.FAILURE // stopped from outside
         } catch (e) {
             Chat.log(`§4[bot] ${e.name ?? "Error"}: ${e.message}`)
+            report_error("The run", e)
             status = Status.FAILURE
         } finally {
             try {
@@ -102,6 +103,7 @@ const runner = {
                 cleanup()
             } catch (e) {
                 Chat.log(`§c[bot] cleanup failed: ${e.message}`)
+                report_error("A cleanup", e)
             }
         }
     },

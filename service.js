@@ -55,6 +55,7 @@ const service = {
             logger.info(status === Status.SUCCESS ? `§a[bot] ${name} done.` : `§c[bot] ${name} stopped.`)
         } catch (e) {
             Chat.log(`§4[bot] ${e.name ?? "Error"}: ${e.message}`)
+            report_error(job, e)
         } finally {
             job = null
             runner.pause(false)
