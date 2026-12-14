@@ -99,8 +99,7 @@ function tree_farm(start, rows, row_offset, row_direction, cols, col_offset, col
     }
 
     function tree_id_to_vec2(id) {
-        if (id < 0) return start
-        if (id > last_id) id = last_id
+        id = Math.min(Math.max(id, 0), last_id) // start (-1) has no tree position: use tree_id_to_pos
 
         const x = Math.floor(id / cols) // the row: every row has cols trees
         const rest = id % cols // how far along that row
@@ -121,6 +120,14 @@ function tree_farm(start, rows, row_offset, row_direction, cols, col_offset, col
         )
     }
 
+    /** Whether the player is on the line (same x or same z block) through `pos`: on the walkway to it. */
+    function lined_up(pos) {
+        const a = vec.player().floor().sub(pos.floor())
+        return a.x === 0 || a.z === 0
+    }
+
+    // walk into a tree while mining the second log: passing means it was mined,
+    // getting stuck (move.To fails) means the first log is still there
     function test_tree(target_id) {
         const local_state = {}
         return new BehaviourNode({
@@ -129,25 +136,26 @@ function tree_farm(start, rows, row_offset, row_direction, cols, col_offset, col
                     local_state.target = tree_id_to_pos(local_state.target_id)
                     return true
                 },
-                proceed: () => {
-                    const a = vec.player().sub(local_state.target).floor()
-                    return a.x === 0 || a.z === 0
-                },
+                proceed: () => lined_up(local_state.target),
                 goal: () => local_state.target.same_block(vec.player()),
+                goal_always: true,
                 retry: () => {
-                    state.completed_tree = Math.min(state.completed_tree, local_state.target_id)
+                    // not mined after all: everything from here on needs mining
+                    if (local_state.target_id >= 0)
+                        state.completed_tree = Math.min(state.completed_tree, local_state.target_id - 1)
                     return false
                 },
-                goal_always: true
             }, new NestNode(
                 new look.Forward(),
                 new inventory.Holding(axe, 0),
                 new input.Hold(ATTACK),
-                new move.To(() => tree_id_to_pos(local_state.target)),
+                new move.To(() => local_state.target),
             )
         )
     }
 
+    // walk into a tree while mining between the first and second log, then mine the rest
+    // (tree_node), mark it done, and drop at the end of a row
     function mine_tree(target_id) {
         const local_state = {}
         return new BehaviourNode({
@@ -155,52 +163,64 @@ function tree_farm(start, rows, row_offset, row_direction, cols, col_offset, col
                     local_state.target_id = resolve(target_id)
                     local_state.target = tree_id_to_pos(local_state.target_id)
                     local_state.reached = false
+                    state.mine_failed = false
                     return true
                 },
-                proceed: () => {
-                    const a = vec.player().sub(local_state.target).floor()
-                    return a.x === 0 || a.z === 0 || local_state.reached
+                proceed: () => local_state.reached || lined_up(local_state.target),
+                goal: () => state.completed_tree >= local_state.target_id,
+                retry: () => {
+                    state.mine_failed = true // most likely out of axes or saplings: traverse stops
+                    return false
                 },
-                goal: () => state.completed_tree >= local_state.target_id
             }, new SequenceNode(
                 new NestNode(
-                    new look.At(() => local_state.target.add(vec(0,1,0))),
+                    new look.At(() => local_state.target.add(vec(0, 1, 0))),
                     new inventory.Holding(axe, 0),
                     new input.Hold(ATTACK),
-                    new move.To(() => local_state.target)
+                    new move.To(() => local_state.target),
                 ),
-                new ActionNode(() => state.reached = true),
+                new ActionNode(() => { local_state.reached = true }),
                 tree_node,
-                new ActionNode(() => state.completed_tree = local_state.target_id),
+                new ActionNode(() => { state.completed_tree = local_state.target_id }),
+                new SelectorNode( // drop at the end of a row
+                    new ConditionNode(() => local_state.target_id % cols !== cols - 1),
+                    drop_node,
+                ),
             )
         )
     }
 
+    // walk the snake one tree at a time: forward until every tree is done, or back to start.
+    // Trees presumed done are tested, the others mined.
     function traverse(forward) {
         const local_state = {}
         return new BehaviourNode({
                 condition: () => {
                     local_state.forward = resolve(forward)
-                    local_state.dir = local_state.forward ? 1 : -1
+                    return true
                 },
                 proceed: () => {
+                    // pos_to_id rounds towards the next tree: between two trees it's the one ahead
                     const id = pos_to_id()
-                    const target = tree_id_to_pos(id + local_state.dir)
-
-                    local_state.pos_id = id
-                    local_state.target_id = target
+                    const in_tree = vec.player().same_block(tree_id_to_pos(id))
+                    if (local_state.forward) local_state.target_id = in_tree ? id + 1 : id
+                    else local_state.target_id = id - 1
+                    return true
                 },
-                goal: () => {
-                    return vec.player().same_block(tree_id_to_pos(local_state.forward ? last_id : -1))
-                }
+                goal: () => local_state.forward
+                    ? state.completed_tree === last_id
+                    : vec.player().same_block(start),
+                goal_always: true,
+                // each run of the child is one step; keep stepping, unless mining failed
+                retry: () => !state.mine_failed,
             }, new SelectorNode(
                 new SequenceNode(
                     new ConditionNode(() => local_state.target_id <= state.completed_tree),
-                    test_tree(() => local_state.target_id)
+                    test_tree(() => local_state.target_id),
                 ),
                 new SequenceNode(
                     new ConditionNode(() => local_state.target_id > state.completed_tree),
-                    mine_tree(() => local_state.target_id)
+                    mine_tree(() => local_state.target_id),
                 ),
             )
         )
@@ -208,54 +228,19 @@ function tree_farm(start, rows, row_offset, row_direction, cols, col_offset, col
 
     return new ReactiveSequenceNode(
         new move.Within(full_bounds),
-        new ActionNode(() => {
-            state.local_tree_id = pos_to_id()
-            state.local_tree_pos = tree_id_to_pos(state.local_tree_id)
-            state.next_tree_id = state.local_tree_id + 1
-            state.next_tree_pos = tree_id_to_pos(state.next_tree_id)
-        }),
-        new ReactiveSelectorNode(
-            // move to start of next tree
-            new ReactiveSequenceNode(
-                new ConditionNode(() => state.local_tree_id === state.completed_tree && vec.player().same_block(state.local_tree_pos)),
-                new DebugNode(() => "Walking to tree: " + state.next_tree_id, Status.SUCCESS),
-                new NestNode(
-                    new look.Forward(),
-                    new input.Hold(ATTACK),
-                    new move.To(() => state.next_tree_pos)
-                ),
-
+        new SelectorNode(
+            new SequenceNode( // the layer, then back to start
+                traverse(true),
+                traverse(false),
+                new ActionNode(() => { state.completed_tree = -1 }), // next run is a new harvest
             ),
-            // move to base of next tree
-            new ReactiveSequenceNode(
-                new ConditionNode(() => state.local_tree_id === state.completed_tree + 1 && !vec.player().same_block(state.local_tree_pos)),
-                new DebugNode(() => "Starting tree: " + state.local_tree_id, Status.SUCCESS),
-                new NestNode(
-                    new look.At(() => state.local_tree_pos.add(vec(0,1,0))),
-                    new inventory.Holding(item("axe"), 0),
-                    new input.Hold(ATTACK),
-                    new move.To(() => state.local_tree_pos)
-                ),
+            new SequenceNode( // failed (out of items): back to start, and fail for whoever refills
+                traverse(false),
+                new ActionNode(() => Status.FAILURE),
             ),
-            // mine rest of tree and mark complete
-            new ReactiveSequenceNode(
-                new ConditionNode(() => state.local_tree_id === state.completed_tree + 1 && vec.player().same_block(state.local_tree_pos)),
-                new DebugNode(() => "Mining tree: " + state.local_tree_id, Status.SUCCESS),
-                new SequenceNode(
-                    tree_node,
-                    new ActionNode(() => {
-                        state.completed_tree = state.local_tree_id
-                    })
-                ),
-            ),
-            new DebugNode("Ran out of options!", Status.SUCCESS)
         ),
-        new DebugNode(null, Status.RUNNING)
-        //new ActionNode(() => (state.completed_tree === last_id && state.local_tree_id === -1) ? Status.SUCCESS : Status.RUNNING)
     )
 }
-
-
 
 
 function do_tree_basic(axe, sapling, mine_time) {
@@ -273,7 +258,7 @@ function do_tree_basic(axe, sapling, mine_time) {
             new SequenceNode(
                 // mine top
                 new NestNode(
-                    new move.Steer(() => state.pos),
+                    new move.Steer(() => state.position),
                     new inventory.Holding(axe, 0),
                     new look.Towards(direction.of_player, -90),
                     new input.Hold(ATTACK),
@@ -282,7 +267,7 @@ function do_tree_basic(axe, sapling, mine_time) {
 
                 // replant
                 new NestNode(
-                    new move.Steer(() => state.pos),
+                    new move.Steer(() => state.position),
                     new inventory.Holding(sapling, 1),
                     new look.Towards(direction.of_player, 90),
                     new input.Hold(USE),
