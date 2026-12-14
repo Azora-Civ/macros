@@ -19,9 +19,9 @@ module.exports = {
             "oak", item("axe"),
         )
         // the frame (tasks.job) asks for help when this fails, saying what's missing
-        return new BehaviourNode({ retry: 3 }, new SequenceNode(
-            tasks.withdraw(chest, () => farm.needs()), // top up what the rest of the harvest needs
+        return new BehaviourNode({ retry: 3 }, new SelectorNode(
             farm, // fails back at start when out of saplings or axes: the retry restocks
+            tasks.withdraw(chest, () => farm.needs()), // top up what the rest of the harvest needs
         ))
     }
 }
