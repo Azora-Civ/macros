@@ -147,7 +147,7 @@ function tree_farm(start, rows, row_offset, row_direction, cols, col_offset, col
                 },
             }, new NestNode(
                 new look.Forward(),
-                new inventory.Holding(axe, 0),
+                new inventory.Holding(null, 0),
                 new input.Hold(ATTACK),
                 new move.To(() => local_state.target),
             )
@@ -163,15 +163,10 @@ function tree_farm(start, rows, row_offset, row_direction, cols, col_offset, col
                     local_state.target_id = resolve(target_id)
                     local_state.target = tree_id_to_pos(local_state.target_id)
                     local_state.reached = false
-                    state.mine_failed = false
                     return true
                 },
                 proceed: () => local_state.reached || lined_up(local_state.target),
                 goal: () => state.completed_tree >= local_state.target_id,
-                retry: () => {
-                    state.mine_failed = true // most likely out of axes or saplings: traverse stops
-                    return false
-                },
             }, new SequenceNode(
                 new progress.Set(0, 2, "Approaching"),
                 new NestNode(
@@ -225,8 +220,9 @@ function tree_farm(start, rows, row_offset, row_direction, cols, col_offset, col
                     ? state.completed_tree === last_id
                     : vec.player().same_block(start),
                 goal_always: true,
-                // each run of the child is one step; keep stepping, unless mining failed
-                retry: () => !state.mine_failed,
+                // each run of the child is one step: keep stepping while steps succeed; a failed
+                // step (mining failed: most likely out of axes or saplings) ends the traverse
+                repeat: true,
             }, new SequenceNode(
                 // plan the step, once at its start (not per tick: while walking the position changes)
                 new ActionNode(() => {

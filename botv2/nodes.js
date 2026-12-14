@@ -104,8 +104,10 @@ class ActionNode extends BaseNode {
         throw new Error("Not implemented")
     }
 
+    /** For messages: the function's name when one was passed in, otherwise the class (MoveTo, ...). */
     get name() {
-        return this.run.name || this.constructor.name
+        const passed = Object.prototype.hasOwnProperty.call(this, "run")
+        return (passed && this.run.name) || this.constructor.name
     }
 
     tick() {
@@ -467,9 +469,12 @@ class DebugNode extends ActionNode {
  *               and it's SUCCESS (for goals the bot can see while acting, like its position or
  *               inventory). Off by default.
  *   proceed    checked every tick: when it stops holding, the child is halted (FAILURE)
- *   retry       when the child finished without reaching the goal, may it run again?
- *               A number (that many retries), true (forever), false, or a function
- *               (retries so far) => boolean. Each retry starts on the next tick.
+ *   retry       the child FAILED (and the goal isn't reached): may it run again?
+ *   repeat      the child SUCCEEDED but the goal isn't reached (only with a goal): may it run
+ *               again? For a child that does one step at a time.
+ *               Both take a number (that many times), true (forever), false, or a function
+ *               (times so far) => boolean; each counts on its own. Default: no. Each new run
+ *               starts on the next tick.
  *
  * condition, proceed and goal are values or functions (see resolve).
  *
@@ -479,9 +484,11 @@ class DebugNode extends ActionNode {
  *       proceed: () => runner.time() - started < 30000,
  *       retry: 2,
  *   }, mine_tree)
+ *
+ *   new BehaviourNode({ goal: () => at_end(), goal_always: true, repeat: true }, one_step)
  */
 class BehaviourNode extends ActionNode {
-    constructor({ condition = true, proceed = true, goal = null, retry = 0, goal_first = false, goal_always = false } = {}, child = null) {
+    constructor({ condition = true, proceed = true, goal = null, retry = 0, repeat = 0, goal_first = false, goal_always = false } = {}, child = null) {
         super()
         this.condition = condition
         this.proceed = proceed
@@ -489,6 +496,7 @@ class BehaviourNode extends ActionNode {
         this.goal_first = goal_first
         this.goal_always = goal_always
         this.retry = retry
+        this.repeat = repeat
         this.child = child
     }
 
@@ -497,12 +505,11 @@ class BehaviourNode extends ActionNode {
         return this.goal === null ? otherwise : Boolean(resolve(this.goal))
     }
 
-    /** Whether the child may run again after `retries` retries. */
-    may_retry(retries) {
-        const retry = this.retry
-        if (typeof retry === "function") return Boolean(retry(retries))
-        if (typeof retry === "number") return retries < retry
-        return Boolean(retry)
+    /** Whether `option` (retry or repeat) allows another run after `count` of them. */
+    allowed(option, count) {
+        if (typeof option === "function") return Boolean(option(count))
+        if (typeof option === "number") return count < option
+        return Boolean(option)
     }
 
     *run() {
@@ -510,6 +517,7 @@ class BehaviourNode extends ActionNode {
         if (this.goal_first && this.reached(false)) return Status.SUCCESS
 
         let retries = 0
+        let repeats = 0
         try {
             while (resolve(this.proceed)) {
                 if (this.goal_always && this.reached(false)) return Status.SUCCESS // the child is halted below
@@ -517,8 +525,10 @@ class BehaviourNode extends ActionNode {
                 const status = tick_child(this)
                 if (status !== Status.RUNNING) {
                     if (this.reached(status === Status.SUCCESS)) return Status.SUCCESS
-                    if (!this.may_retry(retries)) return Status.FAILURE
-                    retries++
+                    const again = status === Status.FAILURE
+                        ? this.allowed(this.retry, retries++)
+                        : this.allowed(this.repeat, repeats++)
+                    if (!again) return Status.FAILURE
                 }
                 yield
             }

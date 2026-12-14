@@ -15,6 +15,8 @@
  *   new inventory.MoveTo(item("axe"), 0, { select: true })                  ...and hold it
  *   new inventory.MoveTo(item("axe"), 5, { scope: "main" })                 main inventory slot 5
  *   new inventory.Holding(item("axe"), 0, child)       hold an axe in slot 0 while child runs
+ *   new inventory.Holding(null, 0, child)              ...or nothing (slot 0 kept empty)
+ *   new inventory.MoveTo(null, 0)                      empty hotbar slot 0
  *   new inventory.Craft(item("oak_planks"))            craft once
  *   new inventory.Craft(item("oak_planks"), { stack: true, until: 128 })    until 128 are carried
  *
@@ -138,27 +140,46 @@ class DropAllBut extends ActionNode {
     }
 }
 
+/** Whether `stack` is what `wanted` asks for: a match, or for null (an empty slot) nothing. */
+function fits(wanted, stack) {
+    return wanted === null ? (!stack || stack.isEmpty()) : wanted.matches(stack)
+}
+
+/** A description for `wanted`, keeping null (an empty slot) as null. */
+function wanted_of(wanted) {
+    return wanted === null ? null : item.of(wanted)
+}
+
 /**
  * Puts an item matching `wanted` in slot `index` of `scope` (a section: "hotbar" by default,
  * or e.g. "main"). Succeeds right away if one is there already. With select (hotbar only),
  * also makes that the held slot. Fails when there's none, or it didn't arrive.
+ * With wanted = null it empties the slot instead (moving what's there to an empty slot); it
+ * fails when there's no empty slot.
  */
 class MoveTo extends ActionNode {
     constructor(wanted, index = 0, { scope = "hotbar", select = false } = {}) {
         super()
-        this.wanted = item.of(wanted)
+        this.wanted = wanted_of(wanted)
         this.index = index
         this.scope = scope
         this.select = select
+    }
+
+    get what() {
+        return this.wanted === null ? "empty slot" : String(this.wanted)
     }
 
     *run() {
         const target = slots(this.scope)[this.index]
         if (target === undefined) throw new Error(`No slot ${this.index} in ${this.scope}`)
 
-        if (!this.wanted.matches(open().getSlot(target))) {
-            const source = find(this.wanted).find(slot => slot !== target)
-            if (source === undefined) throw new Error(`No ${this.wanted} in the inventory`)
+        if (!fits(this.wanted, open().getSlot(target))) {
+            // for an empty slot: swap with an empty one, which moves the item there
+            const source = this.wanted === null
+                ? slots("main", "hotbar").find(slot => slot !== target && fits(null, open().getSlot(slot)))
+                : find(this.wanted).find(slot => slot !== target)
+            if (source === undefined) throw new Error(`No ${this.what} in the inventory`)
 
             if (this.scope === "hotbar") {
                 open().swapHotbar(source, this.index)
@@ -172,8 +193,8 @@ class MoveTo extends ActionNode {
             }
 
             const deadline = runner.time() + 1000
-            while (!this.wanted.matches(open().getSlot(target))) {
-                if (runner.time() > deadline) throw new Error(`${this.wanted} didn't arrive in ${this.scope} slot ${this.index}`)
+            while (!fits(this.wanted, open().getSlot(target))) {
+                if (runner.time() > deadline) throw new Error(`${this.what} didn't arrive in ${this.scope} slot ${this.index}`)
                 yield
             }
         }
@@ -189,8 +210,10 @@ class MoveTo extends ActionNode {
  * checks the slot is still selected and holds a match; if not (used up, broken, worn below a
  * durability minimum, moved), it pauses the child and puts a new one there first.
  * Fails, halting the child, when there's none left.
+ * With wanted = null it holds nothing: slot `slot` selected and kept empty (bare hands).
  *
  *   new inventory.Holding(item("axe").durability(10), 0, new SequenceNode(...))
+ *   new inventory.Holding(null, 8, child)                 empty hand, in hotbar slot 8
  */
 class Holding extends BaseNode {
     /** Whether the mover is busy: once started, it runs until done. */
@@ -198,7 +221,7 @@ class Holding extends BaseNode {
 
     constructor(wanted, slot, child) {
         super()
-        this.wanted = item.of(wanted)
+        this.wanted = wanted_of(wanted)
         this.slot = slot
         this.child = child
         this.mover = new MoveTo(this.wanted, slot, { select: true })
@@ -208,7 +231,7 @@ class Holding extends BaseNode {
         const inv = open()
         const target = slots("hotbar")[this.slot]
         return inv.getSelectedHotbarSlotIndex() === this.slot
-            && target !== undefined && this.wanted.matches(inv.getSlot(target))
+            && target !== undefined && fits(this.wanted, inv.getSlot(target))
     }
 
     tick() {
