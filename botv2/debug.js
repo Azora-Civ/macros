@@ -173,6 +173,7 @@ function tree_farm(start, rows, row_offset, row_direction, cols, col_offset, col
                     return false
                 },
             }, new SequenceNode(
+                new progress.Set(0, 2, "Approaching"),
                 new NestNode(
                     new look.At(() => local_state.target.add(vec(0, 1, 0))),
                     new inventory.Holding(axe, 0),
@@ -180,6 +181,7 @@ function tree_farm(start, rows, row_offset, row_direction, cols, col_offset, col
                     new move.To(() => local_state.target),
                 ),
                 new ActionNode(() => { local_state.reached = true }),
+                new progress.Set(1, 2, "Chopping"),
                 tree_node,
                 new ActionNode(() => { state.completed_tree = local_state.target_id }),
                 new SelectorNode( // drop at the end of a row
@@ -244,7 +246,6 @@ function tree_farm(start, rows, row_offset, row_direction, cols, col_offset, col
                     // came from rather than stand on the walkway's edge
                     new SequenceNode(
                         new ConditionNode(() => local_state.skip_id !== null),
-                        new DebugNode(() => `Skipping from tree ${local_state.from_id} to ${local_state.skip_id}`),
                         new SelectorNode(
                             test_tree(() => local_state.skip_id),
                             new NestNode(
@@ -268,6 +269,7 @@ function tree_farm(start, rows, row_offset, row_direction, cols, col_offset, col
 
     return new ReactiveSequenceNode(
         new move.Within(full_bounds),
+        new progress.Set(() => state.completed_tree+1, last_id+1, "Tree"),
         new SelectorNode(
             new SequenceNode( // the layer, then back to start
                 traverse(true),

@@ -6,7 +6,8 @@
  * until the root returns SUCCESS or FAILURE, runner.stop() is called, or something throws.
  * Actions are functions that apply what the tree decided to the game (held keys, camera, ...).
  * When the run ends, the root is halted and the actions run once more with
- * runner.running = false, so they can let go of everything.
+ * runner.running = false, so they can let go of everything; then every cleanup runs once.
+ * Each node knows its depth in the tree while ticked (node.depth, node_depth(): see nodes.js).
  * Hooks run at the start of every pass, also while paused (the service uses one to react to
  * the script key during a run).
  *
@@ -29,6 +30,11 @@ const runner = {
     actions: [],
     /** Functions run at the start of every pass, also while paused. */
     hooks: [],
+    /**
+     * Functions run once when a run ends (after the last actions), and when the service stops:
+     * to reset state and remove what was drawn, so the next run starts clean.
+     */
+    cleanups: [],
     running: false,
     stopping: false,
 
@@ -62,7 +68,7 @@ const runner = {
                     paused_since = null
                 }
 
-                status = root.tick()
+                status = tick_node(root)
                 runner.run_actions()
                 if (status !== Status.RUNNING) break
                 Time.sleep(1)
@@ -77,6 +83,7 @@ const runner = {
             } finally {
                 runner.running = false
                 runner.run_actions() // let go of everything
+                runner.run_cleanups()
             }
         }
 
@@ -86,6 +93,17 @@ const runner = {
     /** Call every action once. */
     run_actions() {
         for (const action of runner.actions) action()
+    },
+
+    /** Call every cleanup once; one that throws doesn't stop the others. */
+    run_cleanups() {
+        for (const cleanup of runner.cleanups) {
+            try {
+                cleanup()
+            } catch (e) {
+                Chat.log(`§c[bot] cleanup failed: ${e.message}`)
+            }
+        }
     },
 
     /** End the run after the current pass. */

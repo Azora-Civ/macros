@@ -57,7 +57,6 @@ const service = {
             Chat.log(`§4[bot] ${e.name ?? "Error"}: ${e.message}`)
         } finally {
             job = null
-            ui.clear() // nothing draws between jobs
             runner.pause(false)
             signals.set_running(false)
             set_status("idle")
@@ -97,7 +96,7 @@ commands.register()
 event.stopListener = JavaWrapper.methodToJava(() => {
     runner.stop()
     runner.run_actions() // let go of the keys now: the job's thread may not get to it
-    ui.clear() // nothing draws after this, so boxes still in their MARK_MS would stay forever
+    runner.run_cleanups() // the job's thread may not get to it either: remove what's drawn, reset progress
     commands.unregister()
     signals.set_running(false)
     signals.set_status(null)

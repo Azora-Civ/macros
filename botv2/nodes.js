@@ -5,11 +5,37 @@
 })
 
 class BaseNode {
+    /** How deep in the tree this node was last ticked: 0 for the root, 1 for its children, ...; -1: never ticked. */
+    depth = -1
+
     tick() {
         throw new Error("Not implemented")
     }
 
     halt() {}
+}
+
+/** The depth of the node being ticked right now (-1 between ticks). See node_depth(). */
+let current_depth = -1
+
+/**
+ * Ticks `node` one level deeper than the node ticking it. Every node that ticks another
+ * (composites, decorators, the runner for the root) goes through here, so each node knows its
+ * depth (node.depth) and code running inside a tick can ask node_depth().
+ */
+function tick_node(node) {
+    current_depth++
+    node.depth = current_depth
+    try {
+        return node.tick()
+    } finally {
+        current_depth--
+    }
+}
+
+/** The depth of the node being ticked: 0 inside the root's tick, 1 in its children's, ... */
+function node_depth() {
+    return current_depth
 }
 
 /**
@@ -18,7 +44,7 @@ class BaseNode {
  */
 function tick_child(node) {
     if (!node.child) throw new Error(`${node.constructor.name} has no child (give it one, or use it in a NestNode)`)
-    return node.child.tick()
+    return tick_node(node.child)
 }
 
 /**
@@ -37,6 +63,23 @@ function log_failure(name, e) {
     const stack = e?.stack
         ?? (typeof e?.getStackTrace === "function" ? Array.from(e.getStackTrace()).map(String).join("\n") : null)
     if (stack) Chat.log(`§7${stack}`)
+}
+
+/**
+ * Live references to the fields of `obj`: ref(obj).name is () => obj.name, read when it's
+ * called. Anything that takes a function (whatever goes through resolve) then sees the current
+ * value instead of the one at build time.
+ *
+ *   const local_state = {}
+ *   const $ = ref(local_state)
+ *   test_tree($.skip_id)                // the same as test_tree(() => local_state.skip_id)
+ *
+ * @template T
+ * @param {T} obj
+ * @returns {{ [K in keyof T]: () => T[K] }}
+ */
+function ref(obj) {
+    return new Proxy({}, { get: (_, name) => () => obj[name] })
 }
 
 /**
@@ -178,7 +221,7 @@ class NestNode extends BaseNode {
     }
 
     tick() {
-        return this.root.tick()
+        return tick_node(this.root)
     }
 
     halt() {
@@ -230,7 +273,7 @@ class DynamicNode extends BaseNode {
             if (!this.child) return Status.FAILURE
         }
 
-        const status = this.child.tick()
+        const status = tick_node(this.child)
         if (status !== Status.RUNNING) this.child = null
         return status
     }
@@ -295,7 +338,7 @@ class ReactiveCompositeNode extends BaseNode {
 
     tick() {
         for (const child of this.children) {
-            const status = child.tick()
+            const status = tick_node(child)
 
             if (status === this.continueOn)
                 continue
@@ -334,7 +377,7 @@ class CompositeNode extends BaseNode {
 
     tick() {
         while (this.index < this.children.length) {
-            const status = this.children[this.index].tick()
+            const status = tick_node(this.children[this.index])
 
             if (status === Status.RUNNING)
                 return status

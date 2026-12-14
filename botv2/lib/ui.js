@@ -204,6 +204,7 @@ function apply() {
 }
 
 runner.actions.push(apply)
+runner.cleanups.push(() => clear()) // a run ended: remove what's drawn
 
 /** Remove everything drawn right away: the panel, the move target, the Within boxes. */
 function clear() {

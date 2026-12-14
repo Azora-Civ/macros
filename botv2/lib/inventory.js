@@ -213,7 +213,7 @@ class Holding extends BaseNode {
 
     tick() {
         if (this.moving || !this.is_held()) {
-            const status = this.mover.tick()
+            const status = tick_node(this.mover)
             this.moving = status === Status.RUNNING
             if (status === Status.RUNNING) return status
             if (status === Status.FAILURE) {
