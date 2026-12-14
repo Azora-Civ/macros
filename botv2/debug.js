@@ -190,21 +190,33 @@ function tree_farm(start, rows, row_offset, row_direction, cols, col_offset, col
         )
     }
 
+    /**
+     * The tree to skip to from tree `id` (going `step`: 1 forward, -1 back), or null.
+     * Only at the start or end of a row (col 0 or the last col, where the walkways between rows
+     * are), straight across to the neighbouring row, when that saves snaking through a row, and
+     * only to a tree that's done.
+     */
+    function skip_target(id, step) {
+        if (id < 0) return null
+        const cell = tree_id_to_vec2(id)
+        if (cell.y !== 0 && cell.y !== cols - 1) return null
+        const x = cell.x + step
+        if (x < 0 || x >= rows) return null
+
+        const skip_id = tree_vec2_to_id(vec(x, cell.y, 0))
+        if (Math.abs(skip_id - id) <= 1) return null // that's the next tree anyway
+        if (skip_id > state.completed_tree) return null // not done yet: snake there instead
+        return skip_id
+    }
+
     // walk the snake one tree at a time: forward until every tree is done, or back to start.
-    // Trees presumed done are tested, the others mined.
+    // Trees presumed done are tested, the others mined. At the start or end of a row it skips
+    // straight to the next row when it can.
     function traverse(forward) {
         const local_state = {}
         return new BehaviourNode({
                 condition: () => {
                     local_state.forward = resolve(forward)
-                    return true
-                },
-                proceed: () => {
-                    // pos_to_id rounds towards the next tree: between two trees it's the one ahead
-                    const id = pos_to_id()
-                    const in_tree = vec.player().same_block(tree_id_to_pos(id))
-                    if (local_state.forward) local_state.target_id = in_tree ? id + 1 : id
-                    else local_state.target_id = id - 1
                     return true
                 },
                 goal: () => local_state.forward
@@ -213,14 +225,42 @@ function tree_farm(start, rows, row_offset, row_direction, cols, col_offset, col
                 goal_always: true,
                 // each run of the child is one step; keep stepping, unless mining failed
                 retry: () => !state.mine_failed,
-            }, new SelectorNode(
-                new SequenceNode(
-                    new ConditionNode(() => local_state.target_id <= state.completed_tree),
-                    test_tree(() => local_state.target_id),
-                ),
-                new SequenceNode(
-                    new ConditionNode(() => local_state.target_id > state.completed_tree),
-                    mine_tree(() => local_state.target_id),
+            }, new SequenceNode(
+                // plan the step, once at its start (not per tick: while walking the position changes)
+                new ActionNode(() => {
+                    // pos_to_id rounds towards the next tree: between two trees it's the one ahead
+                    const id = pos_to_id()
+                    const in_tree = vec.player().same_block(tree_id_to_pos(id))
+                    const step = local_state.forward ? 1 : -1
+
+                    local_state.from_id = id
+                    local_state.skip_id = in_tree ? skip_target(id, step) : null
+                    if (local_state.forward) local_state.target_id = in_tree ? id + 1 : id
+                    else local_state.target_id = id - 1
+                }),
+                new SelectorNode(
+                    // skip to the next row; if that tree isn't mined after all (the test lowered
+                    // completed_tree, so the next step snakes instead), walk back to the tree it
+                    // came from rather than stand on the walkway's edge
+                    new SequenceNode(
+                        new ConditionNode(() => local_state.skip_id !== null),
+                        new DebugNode(() => `Skipping from tree ${local_state.from_id} to ${local_state.skip_id}`),
+                        new SelectorNode(
+                            test_tree(() => local_state.skip_id),
+                            new NestNode(
+                                new look.Forward(),
+                                new move.To(() => tree_id_to_pos(local_state.from_id)),
+                            ),
+                        ),
+                    ),
+                    new SequenceNode(
+                        new ConditionNode(() => local_state.target_id <= state.completed_tree),
+                        test_tree(() => local_state.target_id),
+                    ),
+                    new SequenceNode(
+                        new ConditionNode(() => local_state.target_id > state.completed_tree),
+                        mine_tree(() => local_state.target_id),
+                    ),
                 ),
             )
         )
