@@ -14,6 +14,7 @@ module.exports = {
     /** @type {Farm[]} */
     list: [
         require("./badlands_oak"),
+        require("./badlands_obby"),
         require("./savanna_oak"),
         require("./df_jungle"),
         require("./savanna_acacia"),
