@@ -7,6 +7,9 @@
  * then asks pick-block whether there's still a log above, and if so mines on and asks again.
  * Pick-block only knows logs that are in the inventory, so it keeps a stack of them when it drops
  * the rest, and waits a moment for the first ones to be picked up when it has none.
+ *
+ * The settings tree_do_mine and tree_do_plant (/bot config) turn the top and the replanting off.
+ * The bottom of the tree is mined anyway, by whoever walks into it (see tasks.tree_farm).
  */
 
 /** How high a chop may climb above where it started. */
@@ -46,6 +49,11 @@ function chop_up(axe, log, position) {
             if ((yield* run_node(sample)) !== Status.SUCCESS) return // no log above: done
         }
     })
+}
+
+/** `node` when the boolean setting `name` is on; otherwise SUCCESS without it. */
+function only_if(name, node) {
+    return new SelectorNode(new ConditionNode(() => !config.get(name)), node)
 }
 
 /**
@@ -93,16 +101,16 @@ module.exports = function tree_basic(axe, sapling, { log = null, drop = null, ce
             new move.Within(() => state.box),
             new SequenceNode(
                 // mine top
-                chop ?? chop_up(axe, log, () => state.position),
+                only_if("tree_do_mine", chop ?? chop_up(axe, log, () => state.position)),
 
                 // replant
-                plant ?? new NestNode(
+                only_if("tree_do_plant", plant ?? new NestNode(
                     new move.Steer(() => state.position),
                     new inventory.Holding(sapling, 1),
                     new look.Towards(direction.of_player, 90),
                     new input.Hold(USE),
                     new wait.Millis(200),
-                ),
+                )),
 
                 // drop
                 new DynamicNode(() => state.drop.length === 0

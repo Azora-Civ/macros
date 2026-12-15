@@ -3,10 +3,16 @@
  * Source: https://github.com/Azora-Civ/macros
  * Author(s): borito185
  *
- * This file updates itself to the latest version. Settings are set in-game: see /bot help config.
+ * This file updates itself to the latest version (with the beta_updates setting on: the latest
+ * beta, newer and less tested). Settings are set in-game: see /bot help config.
  */
 
-update_from_source("Azora-Civ/macros")
+try {
+    update_from_source("Azora-Civ/macros")
+} catch (e) {
+    // offline, GitHub down, or its limit of requests reached: run the version already installed
+    Chat.log(`§e[azora] Couldn't check for updates (${e.message}), running the installed version.`)
+}
 start("main.js")
 
 
@@ -89,6 +95,47 @@ function unpack(zip, dir, strip_root) {
     }
 }
 
+function read_json(stream) {
+    return JSON.parse(new java.util.Scanner(stream).useDelimiter("\\A").next())
+}
+
+/** Whether the user chose beta versions (the beta_updates setting; read directly, the bot isn't loaded yet). */
+function wants_beta() {
+    const Paths = Java.type("java.nio.file.Paths");
+    try {
+        const text = read(Paths.get("config", "jsMacros", "azora_data", "config.json").toAbsolutePath())
+        return Boolean(text && JSON.parse(text).values?.beta_updates === true)
+    } catch (e) {
+        return false
+    }
+}
+
+/** "v1.3.0-beta.2" -> [1, 3, 0, 2]; a release (no -beta.N) sorts after its betas: [1, 3, 0, Infinity]. */
+function version_of(tag) {
+    const m = /^v?(\d+)\.(\d+)\.(\d+)(?:-[a-z]+\.(\d+))?/.exec(tag)
+    if (!m) return [-1, -1, -1, -1]
+    return [+m[1], +m[2], +m[3], m[4] === undefined ? Infinity : +m[4]]
+}
+
+function compare_versions(a, b) {
+    const va = version_of(a), vb = version_of(b)
+    for (let i = 0; i < va.length; i++) if (va[i] !== vb[i]) return va[i] < vb[i] ? -1 : 1
+    return 0
+}
+
+/**
+ * The release to install: the latest one, or with beta, the highest version of all, betas
+ * included (by version, not date: a hotfix release of an older version doesn't take a beta away).
+ */
+function pick_release(repo) {
+    if (!wants_beta()) return read_json(open(`https://api.github.com/repos/${repo}/releases/latest`))
+    const releases = read_json(open(`https://api.github.com/repos/${repo}/releases?per_page=30`))
+        .filter(r => !r.draft)
+        .sort((a, b) => compare_versions(b.tag_name, a.tag_name))
+    if (releases.length === 0) throw new Error("no releases found")
+    return releases[0]
+}
+
 function update_from_source(repo) {
     if (is_dev_checkout()) return
 
@@ -98,18 +145,14 @@ function update_from_source(repo) {
 
     const Files = Java.type("java.nio.file.Files");
 
-    // fetch latest release
-    const release = JSON.parse(
-        new java.util.Scanner(open(`https://api.github.com/repos/${repo}/releases/latest`))
-            .useDelimiter("\\A")
-            .next()
-    )
+    const release = pick_release(repo)
 
     // compare latest with local version
     const dir = get_path()
     const version = dir.resolve("version.txt")
     if (read(version)?.trim() === release.tag_name)
         return
+    Chat.log(`[azora] Updating to ${release.tag_name}${release.prerelease ? " (beta)" : ""}...`)
 
     // Download before removing anything, so a failed download keeps the current version.
     // Prefer the bot.zip release asset (built by the release workflow, without dev files);

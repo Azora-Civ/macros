@@ -9,7 +9,8 @@ farms and other jobs in-game. There is no build, lint or test step locally: code
 user in-game, so describe what to check and expect them to report back (with the `debug` setting
 on, node failures print stack traces).
 
-Releases: pushing to `main` runs `.github/workflows/release.yml`, which zips the runtime files,
+Releases: pushing to `main` (a release) or `beta` (a prerelease, `v1.2.0-beta.1`; installed by
+users with the `beta_updates` setting on) runs `.github/workflows/release.yml`, which zips the runtime files,
 minifies every `.js` except `run.js` with terser (top-level names are NOT mangled, because scripts
 share globals), and fails on `node --check`. `run.js` is what users paste into jsMacros: it
 self-updates from the latest GitHub release (a dev checkout, where `main.js` sits next to it, runs

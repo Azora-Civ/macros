@@ -61,10 +61,12 @@ module.exports = function build_tree_farm(row_dir, col_dir, { rows = 5, cols = 5
             steps.push(new move.Dir(row_dir, offset))
         }
     }
-    // back to the start
+    // back to the start: the last row ends at its last tree (an odd number of rows) or its first
+    // (even); every pair of rows has walkways at both ends, so straight back across the rows,
+    // then along the first row
     steps.push(tasks.walk(
         [direction.back(row_dir), offset * (rows - 1)],
-        [direction.back(col_dir), (rows % 2 === 0 ? 1 : cols) * offset],
+        [direction.back(col_dir), (rows % 2 === 0 ? 0 : cols - 1) * offset],
     ))
 
     return new SequenceNode(

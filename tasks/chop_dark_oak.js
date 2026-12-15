@@ -31,9 +31,10 @@
  *   i =  2     .  .  .  .
  *   i =  3        .  .
  *
- * Only missing items (axe, hoe, logs to pillar with) fail it. Anything else that goes wrong (it
- * can't pillar on, a ray that won't clear) is said in chat, and it gives the tree up, but always
- * comes down first.
+ * Only missing items fail it: the axe, the hoe, or a log to sample with at the start (it waits a
+ * moment for the first ones to be picked up). Anything else that goes wrong (it can't pillar on,
+ * out of logs to pillar with, a ray that won't clear) is said in chat, and it gives the tree up,
+ * but comes down first. When halted halfway (a pause) it can't: tree_farm then comes down.
  *
  *   tasks.chop_dark_oak(item.tools.axe, { trunk: [EAST, SOUTH] })
  *
@@ -172,58 +173,42 @@ module.exports = function chop_dark_oak(axe, {
             }
         }
 
-        /**
-         * Mines the pillar under it (looking down, attack held) until it stands `y` high. With the
-         * axe if there is one (without, by hand: slow, but it still gets down).
-         */
-        function* down_to(y) {
-            if (feet() <= y) return
-            const has_axe = (yield* run_node(new inventory.MoveTo(axe, 0, { select: true }))) === Status.SUCCESS
-            const per_block_ms = has_axe ? 4000 : 10000
-            let last_y = feet()
-            let since = runner.time()
-            while (feet() > y) {
-                if (feet() !== last_y) {
-                    last_y = feet()
-                    since = runner.time()
-                } else if (runner.time() - since > per_block_ms) {
-                    throw new Error(`Couldn't get down from ${vec.player().floor()}`)
-                }
-                move.steer(origin)
-                look.want({ yaw: 0, pitch: 90 })
-                input.want(ATTACK)
-                yield
-            }
-            yield* run_node(new wait.Millis(250)) // land
-        }
-
-        let failure = null
-        try {
+        /** Up the tree stand by stand, until a band is empty. */
+        function* climb() {
             // keep a few logs where the pillar takes them (pick-block then only selects them)
-            if (inventory.count(log) > 0) yield* run_node(new inventory.MoveTo(log, LOG_SLOT))
-
+            yield* run_node(new inventory.MoveTo(log, LOG_SLOT))
             for (let stand = 1; ; stand++) {
                 if (stand > 1) yield* defoliate()
                 if ((yield* fan()) === 0) {
                     // looks done: look again in a second (slow answers, logs that came back)
                     yield* run_node(new wait.Millis(1000))
-                    if ((yield* fan(true)) === 0) break
+                    if ((yield* fan(true)) === 0) return
                 }
                 if (stand >= max_stands) throw new Error(`Still logs after ${max_stands} stands`)
                 yield* pillar(step)
             }
-        } catch (e) {
-            failure = e
-            logger.info(`§e[bot] Giving this dark oak up: ${e?.message ?? e}`)
         }
 
+        // pick-block samples with a log: none (also after waiting for the first ones): fail
+        yield* run_node(new mining.CarryLog(log))
+
+        let failure = null
         try {
-            yield* down_to(base_y)
+            try {
+                yield* climb()
+            } catch (e) {
+                failure = e
+                logger.info(`§e[bot] Giving this dark oak up: ${e?.message ?? e}`)
+            }
+            yield* run_node(new mining.Down(base_y, { axe, at: origin })) // throws when it can't
         } finally {
+            // also when halted halfway (a pause): the farm comes down itself (see tree_farm)
             move.set_origin(origin) // the pillar moved it up
         }
 
-        // missing items fail it (whoever restocks takes over); anything else: on with the farm
+        // missing tools fail it (whoever restocks takes over); anything else (out of logs to
+        // pillar with too: rare, and better the farm gets finished; the next tree's CarryLog
+        // asks for help when there are none at all): on with the farm
         if (failure && (inventory.count(axe) === 0 || inventory.count(hoe) === 0)) throw failure
     })
 }

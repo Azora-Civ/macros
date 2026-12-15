@@ -40,6 +40,12 @@ module.exports = [
         default: true,
     },
     {
+        name: "beta_updates",
+        description: "Update to beta versions: newer, with fixes and features sooner, but less tested. Turn off to go back to the latest release (on the next start of the bot).",
+        type: "boolean",
+        default: false,
+    },
+    {
         name: "prevent_logout",
         description: "Stay logged in when a script finishes or fails, instead of logging out, so you don't have to queue again. Sends a Discord alert instead.",
         type: "boolean",

@@ -29,6 +29,8 @@ module.exports = function chop_acacia(axe, { log = item("acacia_log"), hoe = ite
 
     return new SequenceNode(
         new ActionNode(() => { state.origin = move.origin() }),
+        // pick-block samples with a log: none (also after waiting for the first ones): fail
+        new mining.CarryLog(log),
         mine_logs(spot(NORTH, ...TRUNK)),
         ...rings,
     )

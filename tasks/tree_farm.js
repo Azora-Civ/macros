@@ -168,12 +168,14 @@ function tree_farm(start, rows, row_offset, row_direction, cols, col_offset, col
                 goal: () => state.completed_tree >= local_state.target_id,
             }, new SequenceNode(
                 new progress.Set(0, 2, "Approaching"),
-                new NestNode(
+                // the bottom is mined even when the top isn't (tree_do_mine off): it would block the
+                // way and the planting
+                new DynamicNode(() => new NestNode(
                     new look.At(() => local_state.target.add(vec(0, 1, 0))),
-                    new inventory.Holding(tree_axe, 0),
+                    new inventory.Holding(config.get("tree_do_mine") ? tree_axe : axe, 0),
                     new input.Hold(ATTACK),
                     new move.To(() => local_state.target),
-                ),
+                )),
                 new ActionNode(() => { local_state.reached = true }),
                 new progress.Set(1, 2, "Chopping"),
                 tree_node,
@@ -263,15 +265,19 @@ function tree_farm(start, rows, row_offset, row_direction, cols, col_offset, col
     const node = new help.Needs(() => node.needs(), new FreshAfterPauseNode(new ReactiveSequenceNode(
         new move.Within(full_bounds),
         new progress.Set(() => state.completed_tree+1, last_id+1, "Tree"),
-        new SelectorNode(
-            new SequenceNode( // the layer, then back to start
-                traverse(true),
-                traverse(false),
-                new ActionNode(() => { state.completed_tree = -1 }), // next run is a new harvest
-            ),
-            new SequenceNode( // failed (out of items): back to start, and fail for whoever refills
-                traverse(false),
-                new ActionNode(() => Status.FAILURE),
+        new SequenceNode(
+            // up a tree (a dark oak chop halted halfway by a pause): come down first, then plan
+            new mining.Down(Math.floor(start.y), { axe }),
+            new SelectorNode(
+                new SequenceNode( // the layer, then back to start
+                    traverse(true),
+                    traverse(false),
+                    new ActionNode(() => { state.completed_tree = -1 }), // next run is a new harvest
+                ),
+                new SequenceNode( // failed (out of items): back to start, and fail for whoever refills
+                    traverse(false),
+                    new ActionNode(() => Status.FAILURE),
+                ),
             ),
         ),
     )))
@@ -280,11 +286,18 @@ function tree_farm(start, rows, row_offset, row_direction, cols, col_offset, col
     /** Trees still to do this harvest (all of them once a harvest is done). */
     node.remaining = () => last_id - state.completed_tree
     /** What the rest of the harvest needs: saplings, axe uses (about logs + 1) and hoe uses per tree. */
-    node.needs = () => item.list(
-        sapling.times(node.remaining() * per_tree.saplings),
-        item.of(axe).uses(node.remaining() * (per_tree.axe_uses ?? resolve(logs) + 1)),
-        ...(per_tree.hoe_uses > 0 ? [item.tools.hoe.uses(node.remaining() * per_tree.hoe_uses)] : []),
-    )
+    // (by the settings: no saplings when not planting; when not mining the top, an axe use or
+    // two per tree for the bottom, and no hoe)
+    node.needs = () => {
+        const mine = config.get("tree_do_mine")
+        const plant = config.get("tree_do_plant")
+        const axe_uses = mine ? per_tree.axe_uses ?? resolve(logs) + 1 : 2
+        return item.list(
+            ...(plant ? [sapling.times(node.remaining() * per_tree.saplings)] : []),
+            item.of(axe).uses(node.remaining() * axe_uses),
+            ...(mine && per_tree.hoe_uses > 0 ? [item.tools.hoe.uses(node.remaining() * per_tree.hoe_uses)] : []),
+        )
+    }
     return node
 }
 

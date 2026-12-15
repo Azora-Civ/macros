@@ -486,6 +486,37 @@ class ReactiveSequenceNode extends ReactiveCompositeNode {
     }
 }
 
+/**
+ * Every tick: its children in order, like ReactiveSequenceNode, but while an earlier child runs,
+ * a later one that was running is suspended, not halted: it isn't ticked, and carries on where
+ * it was once the earlier ones succeed again. For interruptions the work should wait out (eating,
+ * rejoining). An earlier child failing does halt the later ones.
+ *
+ *   new SuspendingSequenceNode(new inventory.Eat(food), work)   eats when hungry; the work waits
+ */
+class SuspendingSequenceNode extends BaseNode {
+    constructor(...children) {
+        super()
+        this.children = children
+    }
+
+    tick() {
+        for (let i = 0; i < this.children.length; i++) {
+            const status = tick_node(this.children[i])
+            if (status === Status.SUCCESS) continue
+            if (status === Status.FAILURE) {
+                for (const later of this.children.slice(i + 1)) later.halt()
+            }
+            return status
+        }
+        return Status.SUCCESS
+    }
+
+    halt() {
+        for (const child of this.children) child.halt()
+    }
+}
+
 /** Every tick: the first child that doesn't fail wins; it halts a lower-priority one that was running. */
 class ReactiveSelectorNode extends ReactiveCompositeNode {
     constructor(...children) {

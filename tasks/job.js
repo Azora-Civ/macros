@@ -3,7 +3,7 @@
  * the work:
  *
  *   - announces "started: <name>" and "finished: <name>" in the group (config announce_jobs)
- *   - stays joined: while disconnected the work is halted and the bot rejoins
+ *   - stays joined: while disconnected the work waits (suspended, not restarted) and the bot rejoins
  *   - eats `food` when hungry (the work waits)
  *   - guards the work: low health / death (help.Healthy) and no progress for a while (help.Watchdog)
  *   - when the work fails: asks for help, saying what's missing and what failed (help.describe),
@@ -44,7 +44,9 @@ module.exports = function job(name, body, {
         body,
     )
 
-    const work = new ReactiveSequenceNode(
+    // eating and rejoining suspend the work, they don't restart it: it carries on where it was
+    // (after a rejoin maybe somewhere else, lagged back: the work goes by where the player is)
+    const work = new SuspendingSequenceNode(
         new world.StayJoined(server),
         ...(food ? [new help.Needs(
             () => item.list(...(inventory.food_level() < 14 ? [item.of(food).times(1)] : [])),
