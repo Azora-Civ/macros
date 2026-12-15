@@ -6,7 +6,7 @@
  */
 const Paths = Java.type("java.nio.file.Paths")
 const Files = Java.type("java.nio.file.Files")
-const config = require("./lib/config.js")
+const config = require("../lib/config.js")
 const { write_atomic } = config
 
 const is_run_script = text => text.includes("function update_from_source(")
@@ -23,7 +23,7 @@ function migrate_settings(text) {
 
 module.exports = function update_run() {
     try {
-        const source = Paths.get(__dirname, "run.js").toAbsolutePath().normalize()
+        const source = Paths.get(__dirname, "..", "run.js").toAbsolutePath().normalize()
         const target = Paths.get(String(context.getCtx().getFile())).toAbsolutePath().normalize()
         // Equal in a dev checkout: run.js is the repo's own file.
         if (target.equals(source) || !Files.exists(source) || !Files.exists(target)) return

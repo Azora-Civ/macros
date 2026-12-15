@@ -6,7 +6,7 @@
  *
  *   tasks.deposit(vec(100, 65, -41), item("log"))
  *
- * They're all on the global `tasks`, loaded by runner.js after the libraries (so tasks can use
+ * They're all on the global `tasks`, loaded by core/runner.js after the libraries (so tasks can use
  * every library; libraries never use tasks). Copy template.js to add one, then list it here and
  * in `tasks` in types/Global.d.ts, so the editor knows its parameters.
  */

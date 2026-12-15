@@ -7,7 +7,7 @@
  * Actions are functions that apply what the tree decided to the game (held keys, camera, ...).
  * When the run ends, the root is halted and the actions run once more with
  * runner.running = false, so they can let go of everything; then every cleanup runs once.
- * Each node knows its depth in the tree while ticked (node.depth, node_depth(): see nodes.js).
+ * Each node knows its depth in the tree while ticked (node.depth, node_depth(): see nodes/core.js).
  * Hooks run at the start of every pass, also while paused (the service uses one to react to
  * the script key during a run).
  *
@@ -19,11 +19,14 @@
  *
  * The bot service (service.js) owns the one runner; see there for how runs are started.
  *
- * nodes.js is load()ed as a plain script rather than required, so everything it declares at the
- * top level is a global (and the editor sees that). require caches this file, so it all loads
- * once per script.
+ * The files in nodes/ are load()ed as plain scripts rather than required, so everything they
+ * declare at the top level is a global (and the editor sees that). require caches this file, so
+ * it all loads once per script.
  */
-load(__dirname + "/nodes.js")
+// in order: each file uses the ones before it
+for (const file of ["core", "action", "decorators", "composites", "behaviour"]) {
+    load(`${__dirname}/../nodes/${file}.js`)
+}
 
 const runner = {
     /** Functions run after every tick, and once more after the run ends. */
@@ -37,7 +40,7 @@ const runner = {
     cleanups: [],
     running: false,
     stopping: false,
-    /** How many pauses have started (see FreshAfterPauseNode in nodes.js). */
+    /** How many pauses have started (see FreshAfterPauseNode in nodes/decorators.js). */
     pauses: 0,
 
     /** Run `root` until it finishes; returns its final Status (FAILURE if stopped or crashed). */
@@ -145,7 +148,7 @@ let paused_since = null
 
 /** @type {typeof runner} */
 globalThis.runner = runner
-require("./lib/_index") // the libraries; after `runner` exists, so they can add their actions
-require("./tasks/_index") // the tasks; after the libraries they use
+require("../lib/_index") // the libraries; after `runner` exists, so they can add their actions
+require("../tasks/_index") // the tasks; after the libraries they use
 
 module.exports = runner

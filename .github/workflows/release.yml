@@ -32,7 +32,7 @@ jobs:
           cd "$build"
 
           npm install --global --silent terser
-          # Every .js except run.js: update_run.js copies it over the user's own macro, which stays readable.
+          # Every .js except run.js: core/update_run.js copies it over the user's own macro, which stays readable.
           # Top-level names are not mangled (scripts share globals); bare_returns: main.js returns at top level.
           find . -name '*.js' ! -path './run.js' -print0 \
             | xargs -0 -P 4 -I{} terser {} --ecma 2020 --parse bare_returns --compress --mangle -o {}

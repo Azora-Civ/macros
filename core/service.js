@@ -21,8 +21,8 @@ JsMacros.assertEvent(event, "Service")
 // libraries): it hides the real one, and while it's unset, modules see "not defined".
 const signals = require("./signals.js")
 require("./runner.js") // sets the global runner, and loads the nodes and libraries
-const farms = require("./farms/_index.js")
-const commands = require("./commands/_index.js")
+const farms = require("../farms/_index.js")
+const commands = require("../commands/_index.js")
 const debug = require("./debug.js") // run instead of "no farm here" when the debug setting is on
 
 /** The name of the running job, or null. */

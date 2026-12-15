@@ -1,6 +1,7 @@
 /*
- * The /bot commands. Each file in COMMANDS is one command; its name is the file name, with
- * folders as words ("debug/pos" is /bot debug pos). Copy template.js to add one.
+ * The /bot commands. Each entry in COMMANDS is one command: its name (words separated by spaces,
+ * "build tree_farm" is /bot build tree_farm) and its file, in a folder by what it does. Copy
+ * template.js to add one.
  *
  * A command module:
  *   help                  shown by /bot help <name>
@@ -17,24 +18,30 @@
  */
 const ROOT = "bot"
 
-const COMMANDS = [
-    "start",
-    "config",
-    "farms",
-    "status",
-    "layered",
-    "level_up",
-    "enchant",
-    "build/tree_farm",
-    "build/melon_bed",
-    "build/item_collect",
-    "membership_check",
-]
+/** Command name -> file (without .js). */
+const COMMANDS = {
+    // running and watching jobs
+    "start": "jobs/start",
+    "farms": "jobs/farms",
+    "status": "jobs/status",
+    "layered": "jobs/layered",
+    // settings
+    "config": "settings/config",
+    // tools: XP and enchanting
+    "level_up": "tools/level_up",
+    "enchant": "tools/enchant",
+    // building farms
+    "build tree_farm": "build/tree_farm",
+    "build melon_bed": "build/melon_bed",
+    "build item_collect": "build/item_collect",
+    // NameLayer groups
+    "membership_check": "groups/membership_check",
+}
 
 const manager = Chat.getCommandManager()
 
 function load() {
-    return COMMANDS.map(file => ({ name: file.replace(/\//g, " "), ...require(`./${file}.js`) }))
+    return Object.entries(COMMANDS).map(([name, file]) => ({ name, ...require(`./${file}.js`) }))
 }
 
 function run(cmd, ctx) {

@@ -19,7 +19,7 @@ start("main.js")
 /** A dev checkout (this file sits next to the bot's own files) runs as-is; otherwise run the installed release. */
 function is_dev_checkout() {
     const self = context.getCtx().getFile().toPath()
-    return ["main.js", "update_run.js"].every(f => self.resolveSibling(f).toFile().exists())
+    return ["main.js", "core/update_run.js"].every(f => self.resolveSibling(f).toFile().exists())
 }
 
 function get_path() {
@@ -140,7 +140,7 @@ function update_from_source(repo) {
     if (is_dev_checkout()) return
 
     // Don't replace the files of a bot that is running from them (this press will pause or stop it).
-    // Key must match RUNNING_KEY in signals.js.
+    // Key must match RUNNING_KEY in core/signals.js.
     if (GlobalVars.getBoolean("running:azora_bot")) return
 
     const Files = Java.type("java.nio.file.Files");

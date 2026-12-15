@@ -4,7 +4,7 @@
  * /bot config <name> <value>   set it
  * /bot config reset            reset all to their defaults
  *
- * Variables are defined in ../config.js.
+ * Variables are defined in core/config.js.
  */
 module.exports = {
     help: "View and set persistent settings. /bot config lists them, /bot config <name> shows one, "

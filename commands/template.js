@@ -1,6 +1,6 @@
 /*
- * A command: copy this file, rename it (the file name is the command name) and add it to
- * COMMANDS in _index.js. See there for the details.
+ * A command: copy this file into the folder for what it does (jobs, tools, build, ...), rename it,
+ * and add it to COMMANDS in _index.js with its name. See there for the details.
  */
 module.exports = {
     help: "What the command does.",

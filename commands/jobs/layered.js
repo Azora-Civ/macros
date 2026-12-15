@@ -2,7 +2,7 @@
  * /bot layered <mask>   run several layers of a layered farm, from the one you stand on upwards:
  *                       x = farm this layer, o = skip it. Afterwards it rides back down.
  */
-const farms = require("../farms/_index.js")
+const farms = require("../../farms/_index.js")
 
 module.exports = {
     help: "Runs layers of the layered farm whose lodestone you stand on, from this layer up: "

@@ -2,7 +2,7 @@
  * /bot farms          list the farms, closest first
  * /bot farms <name>   run a farm from anywhere (it has to be able to get there itself)
  */
-const farms = require("../farms/_index.js")
+const farms = require("../../farms/_index.js")
 
 module.exports = {
     help: "Lists the farms, closest first. /bot farms <name> runs one, wherever you are.",

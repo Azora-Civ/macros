@@ -1,5 +1,6 @@
 /*
- * A farm: copy this file, fill it in, and add it to _index.js.
+ * A farm: copy this file into the folder of its location (savanna, badlands, ...; a new one for a
+ * new place), fill it in, and add it to _index.js.
  *
  *   name   shown in chat and on the HUD, and used by /bot farm <name>
  *   area   where the farm is: pressing the key in (or near) it starts this farm

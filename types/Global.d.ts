@@ -2,7 +2,7 @@
  * The bot's globals, for the editor. Each one takes its type from the module that makes it, so
  * members, docs and return types follow the code: only add a line here when adding a global.
  *
- * Not listed: nodes.js and service.js are plain scripts, so their top-level names are already
+ * Not listed: nodes/ and core/service.js are plain scripts, so their top-level names are already
  * global to the editor, as they are at runtime.
  */
 
@@ -45,8 +45,8 @@ declare const tasks: {
     build_item_collect: typeof import("../tasks/build_item_collect")
 }
 
-// runner.js
-declare const runner: typeof import("../runner")
+// core/runner.js
+declare const runner: typeof import("../core/runner")
 
 // directions: lib/direction.js
 declare const SOUTH: typeof direction.SOUTH

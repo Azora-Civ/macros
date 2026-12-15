@@ -13,13 +13,13 @@ module.exports = {
 
     /** @type {Farm[]} */
     list: [
-        require("./badlands_oak"),
-        require("./badlands_obby"),
-        require("./savanna_oak"),
-        require("./df_jungle"),
-        require("./savanna_acacia"),
-        require("./savanna_melon"),
-        ...require("./bleeze"),
+        require("./badlands/oak"),
+        require("./badlands/obby"),
+        require("./savanna/oak"),
+        require("./savanna/acacia"),
+        require("./savanna/melon"),
+        require("./dark_forest/jungle"),
+        ...require("./other/bleeze"),
     ],
 
     /** The farm at `pos`: the one it's in, else the closest within NEARBY; or null. */

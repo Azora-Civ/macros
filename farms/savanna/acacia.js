@@ -1,4 +1,4 @@
-const layered = require("./layered")
+const layered = require("../layered")
 
 // acacia trees are chopped with tasks.chop_acacia (tree_farm picks it for "acacia"): bring a hoe too
 module.exports = layered({

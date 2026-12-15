@@ -39,22 +39,23 @@ as-is) and starts `main.js`.
 - **Script key → service.** `main.js` (run by `run.js` on the key) measures press vs. 1 s hold.
   Hold: restart the service (force quit + reload code). Press: `Chat.say("/bot start")`; with
   the `debug` config on and idle, restart first so edits apply. It registers/starts the jsMacros
-  service `azora_bot` = `service.js` if needed.
-- **Service** (`service.js`) owns the one runner. It has no loop: it registers the `/bot`
+  service `azora_bot` = `core/service.js` if needed. `main.js` and `run.js` stay in the root (old
+  copies of `run.js` start `main.js` there); the rest of the bot's own files are in `core/`.
+- **Service** (`core/service.js`) owns the one runner. It has no loop: it registers the `/bot`
   commands and ends; a job runs on the thread of the command that started it. Status for other
-  scripts goes through GlobalVars (`signals.js`: "idle" / "running X" / "paused X").
-  `/bot start` runs the farm the player stands in or near (`farms/_index.js`), or `debug.js`
+  scripts goes through GlobalVars (`core/signals.js`: "idle" / "running X" / "paused X").
+  `/bot start` runs the farm the player stands in or near (`farms/_index.js`), or `core/debug.js`
   when the `debug` config is on and no farm is found.
-- **GraalJS pitfall:** `service.js` runs as a script, so its top-level `const`s become globals
+- **GraalJS pitfall:** `core/service.js` runs as a script, so its top-level `const`s become globals
   for every module and shadow `globalThis` names (in TDZ until set). Never declare one named like
   a bot global (runner, service, the libraries).
-- **Runner** (`runner.js`): each pass runs `hooks`, ticks the root via `tick_node`, then
+- **Runner** (`core/runner.js`): each pass runs `hooks`, ticks the root via `tick_node`, then
   `actions` (apply held keys, camera, HUD). On end: halt, actions once more, then `cleanups`.
   `runner.time()` is a clock that stops while paused; use it for all timing in nodes.
-  It `load()`s `nodes.js` (so its top-level declarations are globals), then `lib/_index.js`
-  (libraries as globals, in dependency order), then `tasks/_index.js`.
-- **Behaviour tree** (`nodes.js`): Status SUCCESS/FAILURE/RUNNING. `ActionNode` runs a
-  generator (each `yield` = one tick; throw = FAILURE, logged). Decorators take an optional child
+  It `load()`s the files in `nodes/` in order (so their top-level declarations are globals),
+  then `lib/_index.js` (libraries as globals, in dependency order), then `tasks/_index.js`.
+- **Behaviour tree** (`nodes/`: `core`, `action`, `decorators`, `composites`, `behaviour`):
+  Status SUCCESS/FAILURE/RUNNING. `ActionNode` runs a generator (each `yield` = one tick; throw = FAILURE, logged). Decorators take an optional child
   (`tick_child` throws if missing); `NestNode(a, b, c)` nests them (nulls skipped). Also
   Sequence/Selector and their Reactive variants, `DynamicNode`, `RepeatNode`, `InvertNode`,
   `BehaviourNode` (condition / proceed / goal / retry / repeat), `DebugNode`. Helpers: `resolve`
@@ -64,13 +65,15 @@ as-is) and starts `main.js`.
   tick; an action applies it after the tick. Positions are `vec`/`vec.box`; directions are yaws
   (globals SOUTH, EAST, ...). `menu`, `inventory`, `item`, `citadel`, `world`, `progress`
   (`progress.set(done, total, task)`, nesting by node depth), `ui` (HUD lines, debug boxes).
-- **Commands** (`commands/`): one file per `/bot <name>` command, listed in `_index.js`;
-  `run(arg)` returning a node runs it as a job. **Farms** (`farms/`): `{ name, area, tree }`;
+- **Commands** (`commands/`): one file per `/bot <name>` command, in a folder by what it
+  does (`jobs`, `tools`, `build`, ...), listed in `_index.js` as name → file;
+  `run(arg)` returning a node runs it as a job. **Farms** (`farms/`, a folder per location: `savanna`,
+  `badlands`, `dark_forest`, ...): `{ name, area, tree }`;
   `farms.build` runs the tree inside `tasks.job` (stay joined, announce started/finished, eat,
   health/stuck guards, ask for help via `help.describe`, log out), so a tree is only the work.
   Farms in layers (lodestone elevators) are made with `farms/layered.js` (`layer(start)` written
   once); `/bot layered <mask>` runs several. Building helpers (bridge, pillar, place) are in `lib/build.js`.
   **Tasks** (`tasks/`): parameterised behaviours farms build on. Each folder has a
   `template.js`.
-- **Config**: definitions in `config.js`, values in `config/jsMacros/azora_data/config.json`
+- **Config**: definitions in `core/config.js`, values in `config/jsMacros/azora_data/config.json`
   via `lib/config.js`; set in-game with `/bot config`.

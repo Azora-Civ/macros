@@ -1,4 +1,4 @@
-const layered = require("./layered")
+const layered = require("../layered")
 
 module.exports = layered({
     name: "Badlands Oak",
