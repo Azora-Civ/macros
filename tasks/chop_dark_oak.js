@@ -96,23 +96,11 @@ module.exports = function chop_dark_oak(axe, {
         }
 
         /**
-         * The hoe held, attack held, the camera turning round at `spin` degrees a second, ring by
-         * ring upwards: breaks the leaves in reach. Timed by the clock, not by ticks, so lag
-         * doesn't make it skip leaves.
+         * The hoe swept round, ring by ring upwards (mining.Sweep): breaks the leaves in reach.
+         * A little downwards too: it only runs up high, where that can't reach the ground.
          */
         function* defoliate() {
-            yield* must(new inventory.MoveTo(hoe, 2, { select: true }), `No ${hoe}`)
-            // a little downwards too: it only runs up high, where that can't reach the ground
-            for (const pitch of [20, 0, -20, -40, -60, -80]) {
-                const start = runner.time()
-                let yaw
-                while ((yaw = (runner.time() - start) / 1000 * spin) < 360) {
-                    move.steer(origin)
-                    look.want({ yaw, pitch })
-                    input.want(ATTACK)
-                    yield
-                }
-            }
+            yield* must(new mining.Sweep(hoe, { origin, spin, pitches: [20, 0, -20, -40, -60, -80] }), `No ${hoe}`)
         }
 
         /**

@@ -9,18 +9,19 @@
  *   - when the work fails: asks for help, saying what's missing and what failed (help.describe),
  *     logs out, and pauses. Once you've fixed it and resumed, the work runs again; farms keep
  *     their state in their tree, so they carry on where they stopped.
- *   - when done: logs out (or, with config prevent_logout, sends an alert instead)
+ *   - when done: puts the items back in the slots they were in at the start (inventory.KeepLayout),
+ *     then logs out (or, with config prevent_logout, sends an alert instead)
  *
  *   tasks.job("Oak farm", tree, { food: item("baked_potato") })
  *
  * @param {string} name shown in chat, on the HUD and in the announcements
  * @param {BaseNode} body the work
- * @param {{ announce?: boolean, logout?: boolean, food?: any, min_health?: number, stuck_ms?: number, server?: string }} [options]
+ * @param {{ announce?: boolean, logout?: boolean, food?: any, min_health?: number, stuck_ms?: number, server?: string, keep_layout?: boolean }} [options]
  *   announce: say started / finished (default true); logout: log out when done or asking for
  *   help (default true; config prevent_logout overrides it); food: what to eat (default: never
  *   eats); min_health: ask for help below this health (default 10 of 20); stuck_ms: ask for help
  *   after this long without progress (default 5 min); server: what to stay joined to (default:
- *   the current one)
+ *   the current one); keep_layout: restore the inventory layout when done (default true)
  */
 module.exports = function job(name, body, {
     announce = true,
@@ -29,6 +30,7 @@ module.exports = function job(name, body, {
     min_health = 10,
     stuck_ms = 5 * 60_000,
     server = world.current_world(),
+    keep_layout = true,
 } = {}) {
     const may_logout = () => logout && !config.get("prevent_logout")
     /** What's been said this run: each announcement goes out once, whatever restarts. */
@@ -57,7 +59,7 @@ module.exports = function job(name, body, {
 
     return new SequenceNode( // (the service already shows the job name on the HUD)
         say(`started: ${name}`),
-        new BehaviourNode({ retry: true }, new SelectorNode(
+        new NestNode(keep_layout ? new inventory.KeepLayout() : null, new BehaviourNode({ retry: true }, new SelectorNode(
             work,
             new SequenceNode( // failed: ask for help; after you resume, fail so the work runs again
                 new world.AskForHelp(() => help.describe(name), { logout: may_logout }),
@@ -66,7 +68,7 @@ module.exports = function job(name, body, {
                     return Status.FAILURE
                 }),
             ),
-        )),
+        ))),
         say(`finished: ${name}`),
         new SelectorNode(
             new SequenceNode(new ConditionNode(may_logout), new world.Leave()),

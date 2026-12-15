@@ -8,6 +8,10 @@
  * Pick-block only knows logs that are in the inventory, so it keeps a stack of them when it drops
  * the rest, and waits a moment for the first ones to be picked up when it has none.
  *
+ * With the setting tree_sweep_leaves on and a hoe carried, the default chop is followed by a sweep:
+ * the hoe held, attack held, the camera turning round at a few upward pitches (mining.Sweep), so
+ * the leaves above break.
+ *
  * The settings tree_do_mine and tree_do_plant (/bot config) turn the top and the replanting off.
  * The bottom of the tree is mined anyway, by whoever walks into it (see tasks.tree_farm).
  */
@@ -22,6 +26,8 @@ const PICKUP_MS = 500
 const KEEP_LOGS = 64
 /** How far down it looks when throwing. */
 const DROP_PITCH = 55
+/** The pitches of the leaf sweep, from the ground: upwards only, so saplings around aren't hit. */
+const SWEEP_PITCHES = [-50, -80]
 
 /**
  * Mines straight up from `position` (a function giving it), LOGS_PER_SAMPLE logs at a time,
@@ -61,16 +67,17 @@ function only_if(name, node) {
  *
  * @param {any} axe what to chop with
  * @param {any} sapling what to replant
- * @param {{ log?: any, drop?: any[] | null | (() => any[] | null), center?: {x: number, y: number, z: number} | null, drop_dir?: number | null, chop?: BaseNode | null, plant?: BaseNode | null }} [options]
+ * @param {{ log?: any, drop?: any[] | null | (() => any[] | null), center?: {x: number, y: number, z: number} | null, drop_dir?: number | null, chop?: BaseNode | null, plant?: BaseNode | null, hoe?: any }} [options]
  *   log: the tree's log (needed for the default chop, which samples it with pick-block; of these
  *   it drops all but a stack); drop: items to throw away after replanting (none: nothing);
  *   center: what to throw towards (default: the way the player faces); drop_dir: a direction
  *   to throw in instead (e.g. NORTHWEST), whatever center is; chop: how to chop the tree, for
  *   trees that aren't a straight trunk (e.g. tasks.chop_acacia), by default straight up (see
  *   the top); plant: how to replant (e.g. tasks.plant_square for a 2x2), by default one sapling
- *   below. drop may be a function, resolved each time the node starts.
+ *   below; hoe: what to sweep the leaves with after the default chop (setting tree_sweep_leaves;
+ *   default any hoe). drop may be a function, resolved each time the node starts.
  */
-module.exports = function tree_basic(axe, sapling, { log = null, drop = null, center = null, drop_dir = null, chop = null, plant = null } = {}) {
+module.exports = function tree_basic(axe, sapling, { log = null, drop = null, center = null, drop_dir = null, chop = null, plant = null, hoe = item.tools.hoe } = {}) {
     if (!chop && !log) throw new Error("tree_basic: the default chop needs `log` (to sample with pick-block)")
     const state = {}
     const log_key = log && item.of(log).key()
@@ -102,6 +109,12 @@ module.exports = function tree_basic(axe, sapling, { log = null, drop = null, ce
             new SequenceNode(
                 // mine top
                 only_if("tree_do_mine", chop ?? chop_up(axe, log, () => state.position)),
+
+                // sweep the leaves above (the default chop only: the others are their own shape)
+                ...(chop ? [] : [new SelectorNode(
+                    new ConditionNode(() => !config.get("tree_do_mine") || !config.get("tree_sweep_leaves") || inventory.count(hoe) === 0),
+                    new mining.Sweep(hoe, { origin: () => state.position, pitches: SWEEP_PITCHES }),
+                )]),
 
                 // replant
                 only_if("tree_do_plant", plant ?? new NestNode(

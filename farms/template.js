@@ -7,7 +7,8 @@
  *          the work. It runs in the common frame (tasks.job): staying joined, announcing,
  *          asking for help when it fails, logging out when done.
  *
- * Optional, for the frame (see tasks/job.js): announce, logout, food, min_health, stuck_ms.
+ * Optional, for the frame (see tasks/job.js): announce, logout, food, min_health, stuck_ms,
+ * keep_layout (default true: when done, the items go back in the slots they were in at the start).
  */
 module.exports = {
     name: "Template farm",

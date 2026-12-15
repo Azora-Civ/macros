@@ -69,4 +69,10 @@ module.exports = [
         type: "boolean",
         default: true,
     },
+    {
+        name: "tree_sweep_leaves",
+        description: "Basic tree farms: after mining a tree's top, sweep a hoe round to break the leaves above (only when a hoe is carried).",
+        type: "boolean",
+        default: false,
+    },
 ]
