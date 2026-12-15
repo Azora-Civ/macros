@@ -26,6 +26,8 @@ module.exports = {
         const todo = [...mask].map((c, i) => c === "x" ? first + i : null).filter(i => i !== null)
         /** Layers finished, so a retry after asking for help carries on with the next one. */
         const done = new Set()
+        /** Layers announced as started: a retry runs a layer's steps again, but says so once. */
+        const started = new Set()
         // ride from wherever the player is (also after you moved it while helping)
         const ride_to = (index) => new move.Elevator(() => index - farm.current_layer())
 
@@ -33,7 +35,10 @@ module.exports = {
             new ConditionNode(() => done.has(index)),
             new SequenceNode(
                 ride_to(index),
-                new logger.Announce(`started: ${farm.layer_name(index)}`),
+                new ActionNode(() => {
+                    if (!started.has(index)) logger.announce(`started: ${farm.layer_name(index)}`)
+                    started.add(index)
+                }),
                 farm.layer(index),
                 new logger.Announce(`finished: ${farm.layer_name(index)}`),
                 new ActionNode(() => { done.add(index) }),

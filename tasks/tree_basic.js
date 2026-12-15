@@ -2,27 +2,70 @@
  * Chops the tree the bot stands in: mines the logs above it, replants, and when there's anything
  * to drop, throws it diagonally (an ordinal yaw) towards `center`, so it doesn't land on a walkway;
  * or, with `drop_dir`, that way (a 2x2 tree throws away from its other cells, off its platform).
+ *
+ * Straight up (the default chop) it doesn't guess the height: it mines LOGS_PER_SAMPLE logs,
+ * then asks pick-block whether there's still a log above, and if so mines on and asks again.
+ * Pick-block only knows logs that are in the inventory, so it keeps a stack of them when it drops
+ * the rest, and waits a moment for the first ones to be picked up when it has none.
  */
 
 /** How high a chop may climb above where it started. */
 const HEIGHT = 16
+/** Logs mined between two pick-block samples. */
+const LOGS_PER_SAMPLE = 2
+/** With no logs in the inventory before a sample, how long to wait for the mined ones to be picked up. */
+const PICKUP_MS = 500
+/** Logs kept when dropping: one stack, so the next tree's samples work. */
+const KEEP_LOGS = 64
+/** How far down it looks when throwing. */
+const DROP_PITCH = 55
+
+/**
+ * Mines straight up from `position` (a function giving it), LOGS_PER_SAMPLE logs at a time,
+ * until pick-block finds no `log` above. Fails when there's no axe.
+ */
+function chop_up(axe, log, position) {
+    const up = (child) => new NestNode(
+        new move.Steer(position),
+        new look.Towards(direction.of_player, -90),
+        child,
+    )
+    const mine = up(new inventory.Holding(axe, 0, new input.Hold(ATTACK, new wait.Millis(() => mining.log_time(LOGS_PER_SAMPLE)))))
+    // pick-block can't tell while a log is held: hold the axe first (see mining.Clear)
+    const hold_axe = new inventory.MoveTo(axe, 0, { select: true })
+    const sample = up(new inventory.Picks(log))
+
+    return new ActionNode(function* chop_up() {
+        for (let mined = 0; mined < HEIGHT; mined += LOGS_PER_SAMPLE) {
+            if ((yield* run_node(mine)) === Status.FAILURE) return Status.FAILURE
+            // the logs just mined may take a moment to be picked up
+            const until = runner.time() + PICKUP_MS
+            while (inventory.count(log) === 0 && runner.time() < until) yield
+            if (inventory.count(log) === 0) return // none came down: nothing was there
+            if ((yield* run_node(hold_axe)) === Status.FAILURE) return Status.FAILURE
+            if ((yield* run_node(sample)) !== Status.SUCCESS) return // no log above: done
+        }
+    })
+}
 
 /**
  * Mines the tree at the bot's position, replants it, and drops items.
  *
  * @param {any} axe what to chop with
  * @param {any} sapling what to replant
- * @param {{ logs?: number | (() => number), drop?: any[] | null | (() => any[] | null), center?: {x: number, y: number, z: number} | null, drop_dir?: number | null, chop?: BaseNode | null, plant?: BaseNode | null }} [options]
- *   logs: how many logs to mine up top (default 3); drop: items to throw away after replanting
- *   (none: nothing); center: what to throw towards (default: the way the player faces);
- *   drop_dir: a direction to throw in instead (e.g. NORTHWEST), whatever center is;
- *   chop: how to chop the tree, for trees that aren't a straight trunk (e.g. tasks.chop_acacia);
- *   by default it mines `logs` logs straight up; plant: how to replant (e.g. tasks.plant_square
- *   for a 2x2), by default one sapling below.
- *   logs and drop may be functions, resolved each time the node starts.
+ * @param {{ log?: any, drop?: any[] | null | (() => any[] | null), center?: {x: number, y: number, z: number} | null, drop_dir?: number | null, chop?: BaseNode | null, plant?: BaseNode | null }} [options]
+ *   log: the tree's log (needed for the default chop, which samples it with pick-block; of these
+ *   it drops all but a stack); drop: items to throw away after replanting (none: nothing);
+ *   center: what to throw towards (default: the way the player faces); drop_dir: a direction
+ *   to throw in instead (e.g. NORTHWEST), whatever center is; chop: how to chop the tree, for
+ *   trees that aren't a straight trunk (e.g. tasks.chop_acacia), by default straight up (see
+ *   the top); plant: how to replant (e.g. tasks.plant_square for a 2x2), by default one sapling
+ *   below. drop may be a function, resolved each time the node starts.
  */
-module.exports = function tree_basic(axe, sapling, { logs = 3, drop = null, center = null, drop_dir = null, chop = null, plant = null } = {}) {
+module.exports = function tree_basic(axe, sapling, { log = null, drop = null, center = null, drop_dir = null, chop = null, plant = null } = {}) {
+    if (!chop && !log) throw new Error("tree_basic: the default chop needs `log` (to sample with pick-block)")
     const state = {}
+    const log_key = log && item.of(log).key()
 
     /** drop_dir, or else the ordinal (diagonal) yaw closest to pointing at `center`. */
     function drop_yaw() {
@@ -32,13 +75,17 @@ module.exports = function tree_basic(axe, sapling, { logs = 3, drop = null, cent
         return direction.normalize(Math.floor(towards / 90) * 90 + 45)
     }
 
+    /** Drops all of `wanted`; of the log all but a stack, which pick-block needs. */
+    const drop_node = (wanted) => log_key && item.of(wanted).key() === log_key
+        ? new inventory.DropAllBut(wanted, KEEP_LOGS)
+        : new inventory.DropAll(wanted)
+
     return new SequenceNode(
         // clean state
         new ActionNode(() => {
             state.position = move.origin()
             // its column: a chop may climb (tasks.chop_dark_oak pillars up)
             state.box = vec.box(state.position, state.position.add(vec(0, HEIGHT, 0)))
-            state.logs = resolve(logs)
             state.drop = resolve(drop) ?? []
         }),
         // run
@@ -46,13 +93,7 @@ module.exports = function tree_basic(axe, sapling, { logs = 3, drop = null, cent
             new move.Within(() => state.box),
             new SequenceNode(
                 // mine top
-                chop ?? new NestNode(
-                    new move.Steer(() => state.position),
-                    new inventory.Holding(axe, 0),
-                    new look.Towards(direction.of_player, -90),
-                    new input.Hold(ATTACK),
-                    new wait.Millis(() => mining.log_time(state.logs)),
-                ),
+                chop ?? chop_up(axe, log, () => state.position),
 
                 // replant
                 plant ?? new NestNode(
@@ -68,10 +109,10 @@ module.exports = function tree_basic(axe, sapling, { logs = 3, drop = null, cent
                     ? new ActionNode(() => {})
                     : new NestNode(
                         new move.Steer(() => state.position),
-                        new look.Towards(drop_yaw(), 60),
+                        new look.Towards(drop_yaw(), DROP_PITCH),
                         new SequenceNode(
                             new wait.Millis(200), // let the camera turn first
-                            ...state.drop.map(wanted => new inventory.DropAll(wanted)),
+                            ...state.drop.map(drop_node),
                         ),
                     )
                 ),

@@ -268,6 +268,32 @@ class NestNode extends BaseNode {
     }
 }
 
+/**
+ * Starts its child afresh after every pause: halts it, so this tick starts it again. For work
+ * that plans from where the player is (like tasks.tree_farm): you can move the player while
+ * paused, and it carries on from there instead of from where it was going.
+ */
+class FreshAfterPauseNode extends BaseNode {
+    /** runner.pauses when last ticked; null before the first tick. */
+    seen = null
+
+    constructor(child) {
+        super()
+        this.child = child
+    }
+
+    tick() {
+        if (this.seen !== null && this.seen !== runner.pauses) this.child?.halt()
+        this.seen = runner.pauses
+        return tick_child(this)
+    }
+
+    halt() {
+        this.seen = null
+        this.child?.halt()
+    }
+}
+
 /** Swaps its child's SUCCESS and FAILURE; RUNNING stays RUNNING. */
 class InvertNode extends BaseNode {
     constructor(child) {

@@ -31,8 +31,11 @@ module.exports = function job(name, body, {
     server = world.current_world(),
 } = {}) {
     const may_logout = () => logout && !config.get("prevent_logout")
+    /** What's been said this run: each announcement goes out once, whatever restarts. */
+    const said = new Set()
     const say = (text) => new ActionNode(() => {
-        if (announce) logger.announce(text)
+        if (announce && !said.has(text)) logger.announce(text)
+        said.add(text)
     })
 
     const guarded = new NestNode(

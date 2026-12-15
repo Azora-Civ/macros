@@ -62,7 +62,7 @@ module.exports = function chop_dark_oak(axe, {
     spin = 360,
 }) {
     const [a, b] = trunk
-    const LOG_SLOT = 4 // logs to pillar with; keeping some here also lets pick-block just select them
+    const LOG_SLOT = inventory.SAMPLE_SLOT // logs to pillar with, where pick-block samples them too (hotbar 6)
 
     // every column of the footprint but its own, nearest first, as (i, j). Each is aimed at itself:
     // a ray aimed further along a line crosses the nearer columns at other heights, not the level

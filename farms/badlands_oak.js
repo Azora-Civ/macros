@@ -9,5 +9,6 @@ module.exports = layered({
         21, 5, NORTH,
         13, 5, EAST,
         "oak", item.tools.axe,
+        { logs:4 }
     ),
 })

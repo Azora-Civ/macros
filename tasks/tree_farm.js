@@ -7,7 +7,7 @@
 // - row/col specs: direction, number, and offset between rows/cols. NOTE: row_direction specifies what direction to go to increase the row number
 // - wood: the kind of tree, e.g. "oak": gives the sapling to replant and the items to drop
 // - axe: what to chop with
-// - options: { logs, chop, plant, trunk } passed on to tasks.tree_basic, which mines each tree (see WOODS at the bottom: acacia and dark_oak chop their own way; dark_oak needs `trunk`, the directions from the tree's spot to the rest of its 2x2). It can be assumed that it only really fails because it lacks items (no axe or no sapling to replant)
+// - options: { logs, chop, plant, trunk }: logs is about how many logs a tree has (for what a harvest needs); the others are passed on to tasks.tree_basic, which mines each tree (see WOODS at the bottom: acacia and dark_oak chop their own way; dark_oak needs `trunk`, the directions from the tree's spot to the rest of its 2x2). It can be assumed that it only really fails because it lacks items (no axe or no sapling to replant)
 // At the end of a row, or when the inventory is full, it drops the logs, leaves, sticks and apples (uncompacted, unnamed)
 // it tracks the id of up to which tree it has farmed
 // To check a tree: walk into the tree while mining the second log (enough to use direction and pitch=0 rather than block position)
@@ -143,7 +143,7 @@ function tree_farm(start, rows, row_offset, row_direction, cols, col_offset, col
     function mine_tree(target_id) {
         const local_state = {}
         const tree_node = tasks.tree_basic(axe, sapling, {
-            logs,
+            log: drops[0],
             chop: chop?.() ?? null,
             plant: plant?.() ?? null,
             center: tree_bounds.center(),
@@ -251,7 +251,9 @@ function tree_farm(start, rows, row_offset, row_direction, cols, col_offset, col
     }
 
     // help.Needs: when this fails, asking for help says what the rest of the harvest is missing
-    const node = new help.Needs(() => node.needs(), new ReactiveSequenceNode(
+    // after a pause it plans again from where the player is: you can move it anywhere in the farm
+    // (at the start or not) while paused, and it carries on from there
+    const node = new help.Needs(() => node.needs(), new FreshAfterPauseNode(new ReactiveSequenceNode(
         new move.Within(full_bounds),
         new progress.Set(() => state.completed_tree+1, last_id+1, "Tree"),
         new SelectorNode(
@@ -265,7 +267,7 @@ function tree_farm(start, rows, row_offset, row_direction, cols, col_offset, col
                 new ActionNode(() => Status.FAILURE),
             ),
         ),
-    ))
+    )))
 
     // for whoever restocks, outside: inventory.missing(farm.needs()) is the shortfall
     /** Trees still to do this harvest (all of them once a harvest is done). */

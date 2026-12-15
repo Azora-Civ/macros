@@ -27,6 +27,8 @@ const SPACING = 2
 const Y = 63
 const NORTH_Z = 2111
 const SOUTH_Z = 2150
+/** Blocks from one end of a walkway to the other. */
+const LENGTH = SOUTH_Z - NORTH_Z
 
 /** Where to look, from the middle of the feet block (z: the player's own): between the cauldrons above. */
 const AIM = vec(-0.5, 3.1, 0)
@@ -127,6 +129,8 @@ function* harvest_walkway(i) {
     /** Harvests on the way to `stop`; out of stacks of 3+, combines the small ones, or else restocks. */
     function* harvest_to(stop) {
         const harvest = new NestNode(
+            // how far along, for the HUD: an ETA after a few blocks instead of a whole walkway
+            new DecoratorNode(() => progress.set(Math.max(Math.floor(along(w)), 0), LENGTH, "Block")),
             new look.At(aim),
             new inventory.Holding(BUCKETS, HOTBAR_SLOT),
             clicking(),
@@ -153,7 +157,7 @@ function* harvest_walkway(i) {
     }
     // north walkways only: then the next chest (at the start of the next walkway) finds room.
     // Past the drop point already (resumed there): it carries them on to the next north walkway
-    if (!w.south && along(w) < (SOUTH_Z - NORTH_Z) - DROP_BEFORE_END) {
+    if (!w.south && along(w) < LENGTH - DROP_BEFORE_END) {
         yield* harvest_to(w.drop)
         yield* run_node(drop_lava())
     }

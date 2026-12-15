@@ -37,6 +37,8 @@ const runner = {
     cleanups: [],
     running: false,
     stopping: false,
+    /** How many pauses have started (see FreshAfterPauseNode in nodes.js). */
+    pauses: 0,
 
     /** Run `root` until it finishes; returns its final Status (FAILURE if stopped or crashed). */
     run(root) {
@@ -58,6 +60,7 @@ const runner = {
                     // can't get in the way of the player.
                     if (paused_since === null) {
                         paused_since = Time.time()
+                        runner.pauses++
                         runner.run_actions()
                     }
                     Time.sleep(PAUSED_SLEEP_MS)
