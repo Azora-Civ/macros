@@ -26,6 +26,9 @@
 //  |   T - T - T    | -> walkway with col_offset distance between each tree and col_direction
 //      |            rows x cols -> number of trees
 //      S
+/** Axe uses more than a tree is expected to take, before starting it. */
+const SPARE_AXE_USES = 3
+
 function tree_farm(start, rows, row_offset, row_direction, cols, col_offset, col_direction, wood, axe, { logs = 3, chop = null, plant = null, trunk = null } = {}) {
     start = start.center()
 
@@ -36,6 +39,10 @@ function tree_farm(start, rows, row_offset, row_direction, cols, col_offset, col
     chop ??= kind.chop ?? null // a function building the node; null: straight up, see tasks.tree_basic
     plant ??= kind.plant ?? null // likewise; null: one sapling below
     const per_tree = { saplings: 1, axe_uses: null, hoe_uses: 0, ...kind.per_tree }
+    // a tree is only started with an axe that lasts the whole tree: the axe description keeps
+    // a reserve (e.g. 10 left), and an axe just above it would drop below halfway up the trunk,
+    // leaving it stuck in the tree. A few uses spare, as a tree may be taller than `logs`.
+    const tree_axe = item.of(axe).durability(item.of(axe).min_durability + (per_tree.axe_uses ?? resolve(logs) + 1) + SPARE_AXE_USES)
 
     const state = {
         completed_tree: -1,
@@ -163,7 +170,7 @@ function tree_farm(start, rows, row_offset, row_direction, cols, col_offset, col
                 new progress.Set(0, 2, "Approaching"),
                 new NestNode(
                     new look.At(() => local_state.target.add(vec(0, 1, 0))),
-                    new inventory.Holding(axe, 0),
+                    new inventory.Holding(tree_axe, 0),
                     new input.Hold(ATTACK),
                     new move.To(() => local_state.target),
                 ),
