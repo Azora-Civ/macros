@@ -1,7 +1,8 @@
 /*
  * Savanna melon farm: start on the lodestone. Rides up, presses the button (east) that harvests
  * the melons, walks the collection lane west and back, rides down, and crafts the slices into
- * melons at the crafting table (west).
+ * melons at the crafting table (west), dropping them: it stands on the pile of slices, which keeps
+ * refilling the inventory, so taking the melons would fill it up.
  */
 module.exports = {
     name: "Savanna Melon",
@@ -29,7 +30,7 @@ module.exports = {
             new move.Elevator(-1),
             new wait.Millis(500),
             new menu.Using("Crafting Table",
-                new inventory.Craft(item("melon").exact(), { stack: true, all: true })),
+                new inventory.Craft(item("melon").exact(), { stack: true, all: true, drop: true })),
         )),
     ),
 }

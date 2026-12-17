@@ -25,7 +25,7 @@ as-is) and starts `main.js`.
   ray is that item; under lag often a closer one that came back. Never model a shape (a tree's
   height, shift, branches) from such samples: check each direction directly by mining until the
   ray is empty (`mining.Clear`), and bound every wait by something the bot knows (its position,
-  its inventory). See `tasks/chop_dark_oak.js`.
+  its inventory). See `tasks/trees/chop_dark_oak.js`.
 - **Never depend on `old/`.** It holds the previous bot, kept only as inspiration; it is not
   shipped in releases and will be deleted.
 - **Globals over requires.** The user wants simple code with full IDE type awareness. A global
@@ -73,7 +73,8 @@ as-is) and starts `main.js`.
   health/stuck guards, ask for help via `help.describe`, log out), so a tree is only the work.
   Farms in layers (lodestone elevators) are made with `farms/layered.js` (`layer(start)` written
   once); `/bot layered <mask>` runs several. Building helpers (bridge, pillar, place) are in `lib/build.js`.
-  **Tasks** (`tasks/`): parameterised behaviours farms build on. Each folder has a
-  `template.js`.
+  **Tasks** (`tasks/`): parameterised behaviours farms build on, in a folder by what they do
+  (`jobs`, `storage`, `tools`, `build`, `trees`, `crops`), listed in `_index.js` and
+  `types/Global.d.ts`. Each of `commands/`, `farms/`, `tasks/` has a `template.js`.
 - **Config**: definitions in `core/config.js`, values in `config/jsMacros/azora_data/config.json`
   via `lib/config.js`; set in-game with `/bot config`.
