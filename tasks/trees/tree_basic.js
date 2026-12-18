@@ -67,7 +67,7 @@ function only_if(name, node) {
  *
  * @param {any} axe what to chop with
  * @param {any} sapling what to replant
- * @param {{ log?: any, drop?: any[] | null | (() => any[] | null), center?: {x: number, y: number, z: number} | null, drop_dir?: number | null, chop?: BaseNode | null, plant?: BaseNode | null, hoe?: any, area?: ((position: any) => any) | null }} [options]
+ * @param {{ log?: any, drop?: any[] | null | (() => any[] | null), center?: {x: number, y: number, z: number} | null, drop_dir?: number | (() => number) | null, chop?: BaseNode | null, plant?: BaseNode | null, hoe?: any, area?: ((position: any) => any) | null }} [options]
  *   log: the tree's log (needed for the default chop, which samples it with pick-block; of these
  *   it drops all but one stack, its fullest); drop: items to throw away after replanting (none: nothing);
  *   center: what to throw towards (default: the way the player faces); drop_dir: a direction
@@ -86,7 +86,7 @@ module.exports = function tree_basic(axe, sapling, { log = null, drop = null, ce
 
     /** drop_dir, or else the ordinal (diagonal) yaw closest to pointing at `center`. */
     function drop_yaw() {
-        if (drop_dir !== null) return drop_dir
+        if (drop_dir !== null) return resolve(drop_dir)
         if (!center) return direction.of_player(0)
         const towards = direction.from_vec(vec.from(center).sub(vec.player()))
         return direction.normalize(Math.floor(towards / 90) * 90 + 45)

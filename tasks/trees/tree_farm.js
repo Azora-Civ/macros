@@ -35,7 +35,9 @@ function tree_farm(start, rows, row_offset, row_direction, cols, col_offset, col
     const sapling = plain(`${wood}_sapling`)
     const drops = [plain(`${wood}_log`), plain(`${wood}_leaves`), plain("stick"), plain("minecraft:apple")]
     // how this wood is chopped and replanted, and what a tree takes (see WOODS)
-    const kind = WOODS[wood]?.({ wood, axe, sapling, trunk }) ?? {}
+    const kind = WOODS[wood]?.({ wood, axe, sapling, trunk, corner_trunk: () => state.trunk }) ?? {}
+    /** The cells of the tree at `spot` (a 2x2: all four), any of which the bot may come into. */
+    const cells = (spot) => kind.cells?.(spot) ?? [spot]
     chop ??= kind.chop ?? null // a function building the node; null: straight up, see tasks.tree_basic
     plant ??= kind.plant ?? null // likewise; null: one sapling below
     const per_tree = { saplings: 1, axe_uses: null, hoe_uses: 0, ...kind.per_tree }
@@ -46,6 +48,9 @@ function tree_farm(start, rows, row_offset, row_direction, cols, col_offset, col
 
     const state = {
         completed_tree: -1,
+        // a 2x2 tree: the directions from the corner the bot came in by to the rest of it (set on
+        // each approach: the snake comes to the 2x2 from different sides)
+        trunk,
     }
 
     const row_vec = direction.to_vec(row_direction).scale(row_offset)
@@ -126,6 +131,26 @@ function tree_farm(start, rows, row_offset, row_direction, cols, col_offset, col
         return a.x === 0 || a.z === 0
     }
 
+    /**
+     * Of the cells of the tree at `spot`, the one the bot comes to first: lined up with it (on
+     * its walkway), the nearest. `spot` itself when none is.
+     */
+    function entry_cell(spot) {
+        const player = vec.player()
+        const on_way = cells(spot).filter(lined_up)
+        if (on_way.length === 0) return spot
+        return on_way.reduce((best, cell) => cell.distance(player) < best.distance(player) ? cell : best)
+    }
+
+    /**
+     * The 2x2's directions (trunk, given from `spot`'s corner) as seen from its corner `entry`:
+     * each one turned around when the entry lies that way from the spot.
+     */
+    function corner_trunk(spot, entry) {
+        const offset = entry.floor().sub(spot.floor())
+        return trunk.map(dir => offset.dot(direction.to_vec(dir)) > 0 ? direction.back(dir) : dir)
+    }
+
     // walk into a tree while mining the second log: passing means it was mined,
     // getting stuck (move.To fails) means the first log is still there
     function test_tree(target_id) {
@@ -180,15 +205,24 @@ function tree_farm(start, rows, row_offset, row_direction, cols, col_offset, col
                 new progress.Set(0, 2, "Approaching"),
                 // the bottom is mined even when the top isn't (tree_do_mine off): it would block the
                 // way and the planting
-                new DynamicNode(() => new NestNode(
-                    new look.At(() => local_state.target.add(vec(0, 1, 0))),
-                    new inventory.Holding(config.get("tree_do_mine") ? tree_axe : axe, 0),
-                    new input.Hold(ATTACK),
-                    new move.To(() => local_state.target),
-                )),
+                // into the tree's first cell on the way (a 2x2 has several: the one it comes to)
+                new DynamicNode(() => {
+                    local_state.entry = entry_cell(local_state.target)
+                    if (trunk) state.trunk = corner_trunk(local_state.target, local_state.entry)
+                    return new NestNode(
+                        new look.At(() => local_state.entry.add(vec(0, 1, 0))),
+                        new inventory.Holding(config.get("tree_do_mine") ? tree_axe : axe, 0),
+                        new input.Hold(ATTACK),
+                        new move.To(() => local_state.entry),
+                    )
+                }),
                 new ActionNode(() => { local_state.reached = true }),
                 new progress.Set(1, 2, "Chopping"),
                 tree_node,
+                // back onto the tree's spot (a 2x2 entered by another corner: through the sapling),
+                // on the walkways for the next tree: on the way going back up a row, and where
+                // the row walkways start
+                new move.To(() => local_state.target),
                 new ActionNode(() => { state.completed_tree = local_state.target_id }),            )
         )
     }
@@ -234,7 +268,7 @@ function tree_farm(start, rows, row_offset, row_direction, cols, col_offset, col
                 new ActionNode(() => {
                     // pos_to_id rounds towards the next tree: between two trees it's the one ahead
                     const id = pos_to_id()
-                    const in_tree = vec.player().same_block(tree_id_to_pos(id))
+                    const in_tree = cells(tree_id_to_pos(id)).some(cell => vec.player().same_block(cell))
                     const step = local_state.forward ? 1 : -1
 
                     local_state.from_id = id
@@ -329,19 +363,25 @@ const WOODS = {
         chop: () => tasks.chop_acacia(axe, { log: plain("acacia_log") }),
         per_tree: { hoe_uses: 20 },
     }),
-    dark_oak: ({ axe, sapling, trunk }) => {
+    // trunk: from the tree's spot; corner_trunk(): from the corner the bot came in by, this tree
+    dark_oak: ({ axe, sapling, trunk, corner_trunk }) => {
         if (!trunk) throw new Error("A dark oak farm needs `trunk`: the two directions from the tree's spot to the rest of its 2x2")
+        /** `pos` and the cells `dirs` lead to from it: the whole 2x2. */
+        const square = (pos, [a, b]) => [pos, pos.add(direction.to_vec(a)), pos.add(direction.to_vec(b)),
+            pos.add(direction.to_vec(a)).add(direction.to_vec(b))]
         return {
-            chop: () => tasks.chop_dark_oak(axe, { trunk, log: plain("dark_oak_log") }),
-            // the chop steps into the rest of the 2x2
-            area: (spot) => vec.box(spot, spot
-                .add(direction.to_vec(trunk[0]))
-                .add(direction.to_vec(trunk[1]))
-                .add(vec(0, 16, 0))),
-            plant: () => tasks.plant_square(sapling, trunk),
-            // away from the rest of the 2x2 (trunk [EAST, SOUTH]: the NW cell, so NORTHWEST):
+            chop: () => tasks.chop_dark_oak(axe, { trunk: corner_trunk, log: plain("dark_oak_log") }),
+            cells: (spot) => square(spot, trunk),
+            // the chop steps into the rest of the 2x2 (from the corner it's in: before any
+            // approach, the spot's)
+            area: (pos) => {
+                const [a, b] = corner_trunk()
+                return vec.box(pos, pos.add(direction.to_vec(a)).add(direction.to_vec(b)).add(vec(0, 16, 0)))
+            },
+            plant: () => tasks.plant_square(sapling, corner_trunk),
+            // away from the rest of the 2x2 (from the NW cell of a 2x2 east and south: NORTHWEST):
             // towards the farm's middle the drops can land on the tree's own platform
-            drop_dir: direction.back(direction.between(trunk[0], trunk[1])),
+            drop_dir: () => direction.back(direction.between(...corner_trunk())),
             per_tree: { saplings: 4, axe_uses: 50, hoe_uses: 80 },
         }
     },

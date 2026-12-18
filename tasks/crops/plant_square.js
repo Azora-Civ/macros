@@ -10,12 +10,14 @@
  * doesn't take (something in the way), it says so in chat and succeeds: the farm goes on.
  *
  * @param {any} sapling
- * @param {[number, number]} square the directions from the bot's cell to the other cells
+ * @param {[number, number] | (() => [number, number])} square the directions from the bot's cell to
+ *   the other cells (or a function giving them, worked out when it starts)
  * @param {{ slot?: number, tries?: number }} [options]
  */
-module.exports = function plant_square(sapling, [a, b], { slot = 1, tries = 3 } = {}) {
+module.exports = function plant_square(sapling, square, { slot = 1, tries = 3 } = {}) {
     const PLANTS = 4
     return new ActionNode(function* plant_square() {
+        const [a, b] = resolve(square)
         const origin = move.origin()
         const floor_y = Math.floor(origin.y)
         // aim a little into the block under each cell: the ray hits its top, the sapling goes on it
