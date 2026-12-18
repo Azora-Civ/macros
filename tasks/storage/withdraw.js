@@ -17,12 +17,5 @@
  *   partial: take what the chest has and succeed even when short (default: fail)
  */
 module.exports = function withdraw(chest, list, { stand = null, partial = false } = {}) {
-    const look_at = vec.from(chest).center().add(vec(0, 0.5, 0)) // the middle of the block
-
-    return new SequenceNode(
-        ...(stand ? [new move.To(vec.from(stand).center())] : []),
-        new look.At(look_at, new menu.Using(menu.CHESTS,
-            new DynamicNode(() => new inventory.Take(resolve(list), { partial })),
-        )),
-    )
+    return new menu.AtChest(chest, new DynamicNode(() => new inventory.Take(resolve(list), { partial })), { stand })
 }

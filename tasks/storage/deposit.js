@@ -11,12 +11,7 @@
  *   bot already is, so it should be next to the chest)
  */
 module.exports = function deposit(chest, items, { keep = 0, stand = null } = {}) {
-    const look_at = vec.from(chest).center().add(vec(0, 0.5, 0)) // the middle of the block
-
-    return new SequenceNode(
-        ...(stand ? [new move.To(vec.from(stand).center())] : []),
-        new look.At(look_at, new menu.Using(menu.CHESTS, new SequenceNode(
-            ...[].concat(items).map(wanted => new inventory.Store(wanted, { keep })),
-        ))),
-    )
+    return new menu.AtChest(chest, new SequenceNode(
+        ...[].concat(items).map(wanted => new inventory.Store(wanted, { keep })),
+    ), { stand })
 }

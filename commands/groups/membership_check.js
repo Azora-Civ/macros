@@ -82,20 +82,15 @@ module.exports = {
             throw new Error(`can't read the clipboard: ${e.message ?? e}`)
         }
 
-        const pause = function* (ms) {
-            const until = runner.time() + ms
-            while (runner.time() < until) yield
-        }
-
         return new ActionNode(function* () {
             const rows = []
             for (const [i, group] of groups.entries()) {
                 progress.set(i, groups.length, "Group")
                 const tick = newest_tick()
                 Chat.say(`/nllm ${group}`)
-                yield* pause(RESPONSE_MS)
+                yield* wait.ms(RESPONSE_MS)
                 for (const member of members_after(tick)) rows.push(`${group}\t${member.name}\t${member.rank}`)
-                yield* pause(COOLDOWN_MS)
+                yield* wait.ms(COOLDOWN_MS)
             }
             Client.setClipboard(deflate(rows.join("\n")))
             logger.info(`§a[bot] Exported ${rows.length} memberships of ${groups.length} groups to the clipboard.`)

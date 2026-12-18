@@ -11,7 +11,7 @@
  *
  *   2. the third level (feet, head, then this) of the trunk and the branches: from its corner,
  *      the bottom of that level in the 2x2 and the ring of 12 columns around it, nearest first,
- *      sampled and chopped with mining.ClearAll, rechecked until empty (aimed at the bottom
+ *      sampled and chopped with pick.ClearAll, rechecked until empty (aimed at the bottom
  *      face, so each ray comes in from below, through the level it cleared in step 1)
  *
  *        . . o o . .        a: a branch column attached to the 2x2, c: a corner one,
@@ -63,9 +63,7 @@ module.exports = function chop_dark_oak(axe, { trunk, log = item("dark_oak_log")
     const state = {}
 
     /** The cell `i` along trunk[0] and `j` along trunk[1] from the bot's corner. */
-    const cell = (i, j) => () => state.origin
-        .add(direction.to_vec(state.trunk[0]).scale(i))
-        .add(direction.to_vec(state.trunk[1]).scale(j))
+    const cell = (i, j) => () => direction.cell(state.origin, state.trunk, i, j)
 
     /** The bottom face of `level` (0: feet) in cell (i, j), in its middle. */
     const bottom = (i, j, level) => cell(i, j)().add(vec(0, level, 0))
@@ -92,7 +90,7 @@ module.exports = function chop_dark_oak(axe, { trunk, log = item("dark_oak_log")
      * Samples and chops the bottom faces of `targets` ([i, j, level]), standing `up` blocks above
      * its corner, rechecked until empty.
      */
-    const sweep = (targets, up = 0) => new mining.ClearAll(() => targets.map(([i, j, level]) => bottom(i, j, level)), {
+    const sweep = (targets, up = 0) => new pick.ClearAll(() => targets.map(([i, j, level]) => bottom(i, j, level)), {
         log, axe, origin: () => state.origin.add(vec(0, up, 0)),
         // from the pillar, up in the leaves: a short hoe hit along each ray first, once (not
         // every round), so a leaf in front doesn't answer the pick-block
@@ -111,7 +109,7 @@ module.exports = function chop_dark_oak(axe, { trunk, log = item("dark_oak_log")
             try {
                 return yield* run_node(sequence)
             } finally {
-                if (config.get("debug")) logger.info(`§7[bot] dark oak ${name}: ${((runner.time() - started) / 1000).toFixed(1)}s`)
+                logger.debug(`dark oak ${name}: ${logger.seconds_since(started)}`)
             }
         })
     }
@@ -131,7 +129,7 @@ module.exports = function chop_dark_oak(axe, { trunk, log = item("dark_oak_log")
 
         // 2. the third level, trunk and branches: sampled, then chopped (the 2x2 first)
         timed("2 level 2",
-            new mining.CarryLog(log), // pick-block samples with one (the base just gave some)
+            new pick.CarryLog(log), // pick-block samples with one (the base just gave some)
             sweep(at_level(2)),
         ),
         // 3. two levels higher, the same way
@@ -147,11 +145,11 @@ module.exports = function chop_dark_oak(axe, { trunk, log = item("dark_oak_log")
                 new look.Towards(direction.of_player, 90),
                 new SequenceNode(new wait.Ticks(look.AIM_TICKS), new input.Hold(ATTACK, new wait.Millis(GROUND_HIT_MS))),
             ),
-            new build.Pillar(2, log, { slot: inventory.SAMPLE_SLOT }),
+            new build.Pillar(2, log, { slot: pick.SAMPLE_SLOT }),
         ),
         timed("4 level 6", sweep([...at_level(6), ...RING_2.map(([i, j]) => [i, j, 5])], 2)),
         // 5. up 1 more, then one level higher: no corners, the second ring at the same level
-        timed("5 pillar 1", new build.Pillar(1, log, { slot: inventory.SAMPLE_SLOT })),
+        timed("5 pillar 1", new build.Pillar(1, log, { slot: pick.SAMPLE_SLOT })),
         timed("5 level 7", sweep([...no_corners(7), ...RING_2.map(([i, j]) => [i, j, 7])], 3)),
 
         // 6. the pillar mined down, back in its corner (the origin tree_basic replants from)

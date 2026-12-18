@@ -9,10 +9,9 @@ module.exports = layered({
     base: vec(8934, 103, 1408),
     spacing: 11,
     layers: 3,
-    layer: (start) => tasks.tree_farm(start,
-        10, 8, EAST,
-        9, 8, SOUTH,
-        "dark_oak", item.tools.axe,
-        { trunk: [EAST, SOUTH] },
-    ),
+    layer: (start) => tasks.tree_farm(start, {
+        wood: "dark_oak", trunk: [EAST, SOUTH],
+        rows: 10, row_offset: 8, row_dir: EAST,
+        cols: 9, col_offset: 8, col_dir: SOUTH,
+    }),
 })

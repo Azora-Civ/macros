@@ -28,6 +28,7 @@ const build_item_collect = require("./build/item_collect")
 // trees
 const tree_farm = require("./trees/tree_farm")
 const tree_basic = require("./trees/tree_basic")
+const chop_straight = require("./trees/chop_straight")
 const chop_acacia = require("./trees/chop_acacia")
 const chop_dark_oak = require("./trees/chop_dark_oak")
 // crops
@@ -46,6 +47,7 @@ globalThis.tasks = {
     build_item_collect,
     tree_farm,
     tree_basic,
+    chop_straight,
     chop_acacia,
     chop_dark_oak,
     plant_square,

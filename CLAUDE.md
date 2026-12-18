@@ -26,8 +26,8 @@ as-is) and starts `main.js`.
 - **Pick-block means a ray, not a block.** A pick-block hit only says the *first* block on the
   ray is that item; under lag often a closer one that came back. Never model a shape (a tree's
   height, shift, branches) from such samples: check each direction directly by mining until the
-  ray is empty (`mining.Clear`), and bound every wait by something the bot knows (its position,
-  its inventory). See `mining.Clear` in `lib/mining.js`.
+  ray is empty (`pick.Clear`), and bound every wait by something the bot knows (its position,
+  its inventory). See `pick.Clear` in `lib/pick.js`.
 - **Never depend on `old/`.** It holds the previous bot, kept only as inspiration; it is not
   shipped in releases and will be deleted.
 - **Globals over requires.** The user wants simple code with full IDE type awareness. A global
@@ -65,8 +65,10 @@ as-is) and starts `main.js`.
   another must use `tick_node(child)` so depth tracking works.
 - **Libraries** (`lib/`): `input`, `look`, `move` decorators only state what they want each
   tick; an action applies it after the tick. Positions are `vec`/`vec.box`; directions are yaws
-  (globals SOUTH, EAST, ...). `menu`, `inventory`, `item`, `citadel`, `world`, `progress`
-  (`progress.set(done, total, task)`, nesting by node depth), `ui` (HUD lines, debug boxes).
+  (globals SOUTH, EAST, ...). `wait` (nodes, and `wait.ms` / `wait.until` for generators),
+  `mining` (break times, `Chop`), `pick` (pick-block sampling, clearing rays of logs), `menu`,
+  `inventory`, `item`, `citadel`, `world`, `progress` (`progress.set(done, total, task)`,
+  nesting by node depth), `ui` (HUD lines, debug boxes).
 - **Commands** (`commands/`): one file per `/bot <name>` command, in a folder by what it
   does (`jobs`, `tools`, `build`, ...), listed in `_index.js` as name → file;
   `run(arg)` returning a node runs it as a job. **Farms** (`farms/`, a folder per location: `savanna`,
@@ -78,5 +80,8 @@ as-is) and starts `main.js`.
   **Tasks** (`tasks/`): parameterised behaviours farms build on, in a folder by what they do
   (`jobs`, `storage`, `tools`, `build`, `trees`, `crops`), listed in `_index.js` and
   `types/Global.d.ts`. Each of `commands/`, `farms/`, `tasks/` has a `template.js`.
+  Trees: `tree_farm` walks a layer's grid (`trees/snake_grid.js`) and asks `trees/woods.js`
+  what each wood needs; `tree_basic` chops one tree (`chop_straight`, `chop_acacia`,
+  `chop_dark_oak`), replants it and drops the wood.
 - **Config**: definitions in `core/config.js`, values in `config/jsMacros/azora_data/config.json`
   via `lib/config.js`; set in-game with `/bot config`.

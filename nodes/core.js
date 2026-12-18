@@ -84,6 +84,12 @@ function report_error(name, e) {
     }
 }
 
+/** Tell the player `name` (the run, a job) crashed with error `e`, not a node failing; see report_error. */
+function log_crash(name, e) {
+    Chat.log(`§4[bot] ${e?.name ?? "Error"}: ${e?.message ?? e}`)
+    report_error(name, e)
+}
+
 /** Tell the player node `name` failed with error `e`; with the debug setting on, see report_error. */
 function log_failure(name, e) {
     Chat.log(`§c[bot] ${name} failed: ${e?.message ?? e}`)

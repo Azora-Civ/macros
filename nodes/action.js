@@ -99,7 +99,7 @@ class ConditionNode extends BaseNode {
  * spot, a vec.box as that box, anything else in chat. Returns `return_value` (also resolved)
  * whether debug is on or not, so it can stay in the tree.
  *
- *   new DebugNode(() => tree_vec2_to_pos(next))       mark a position
+ *   new DebugNode(() => grid.pos(next))               mark a position
  *   new DebugNode(full_bounds, Status.RUNNING)        keep showing a box
  */
 class DebugNode extends ActionNode {

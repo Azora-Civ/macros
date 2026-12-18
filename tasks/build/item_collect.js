@@ -21,7 +21,12 @@ module.exports = function build_item_collect(long_dir, short_dir, { length = 3, 
     const bucket = item("bucket").exact()
     const back_long = direction.back(long_dir)
     const back_short = direction.back(short_dir)
-    const state = { done: 0 }
+    const state = { done: 0, total: 0 }
+    /** A step of the progress shown (the total is counted as the steps are made). */
+    const step_done = () => {
+        state.total++
+        return new ActionNode(() => { state.done++ })
+    }
 
     const planks = (n) => new inventory.Craft(plank, { until: n, stack: true })
     const wait_ms = (ms) => new wait.Millis(ms)
@@ -35,7 +40,7 @@ module.exports = function build_item_collect(long_dir, short_dir, { length = 3, 
             if (!is_ice) steps.push(planks(length))
             if (i !== 0) steps.push(new build.Bridge(short_dir, 1, block, { slot }))
             steps.push(new build.Bridge(i % 2 === 0 ? long_dir : back_long, length - 1, block, { slot }))
-            steps.push(new ActionNode(() => { state.done++ }))
+            steps.push(step_done())
         }
         return steps
     }
@@ -47,7 +52,7 @@ module.exports = function build_item_collect(long_dir, short_dir, { length = 3, 
             new build.Bridge(back_short, 8, plank, { slot: 0 }),
             new build.Pillar(1, plank, { slot: 0 }),
             new build.Bridge(short_dir, 8, plank, { slot: 0 }),
-            new ActionNode(() => { state.done++ }),
+            step_done(),
         ]
     }
 
@@ -57,7 +62,7 @@ module.exports = function build_item_collect(long_dir, short_dir, { length = 3, 
             new build.Place(trapdoor, 1, () => build.at(long_dir, 0, 0.9, 1.5)),
             new build.StepUp(long_dir),
             new input.Hold(SNEAK, new build.Bridge(back_long, length - 3, trapdoor, { slot: 1, pitch: 78 })),
-            new ActionNode(() => { state.done++ }),
+            step_done(),
             tasks.walk([short_dir, 1], [back_long, 1]),
             wait_ms(500),
         ]
@@ -78,11 +83,11 @@ module.exports = function build_item_collect(long_dir, short_dir, { length = 3, 
         const gates = length - 2
         for (let i = 0; i < gates; i++) {
             steps.push(...gate(2.05), ...gate(-1.05))
-            if (i === Math.floor(gates / 2)) steps.push(new ActionNode(() => { state.done++ }))
+            if (i === Math.floor(gates / 2)) steps.push(step_done())
             steps.push(new input.Hold(SNEAK, new look.Towards(back_short, 0,
                 i !== gates - 1 ? new move.Dir(long_dir, 1) : new build.StepUp(long_dir))))
         }
-        steps.push(new ActionNode(() => { state.done++ }))
+        steps.push(step_done())
         return steps
     }
 
@@ -92,7 +97,7 @@ module.exports = function build_item_collect(long_dir, short_dir, { length = 3, 
             new move.Dir(back_short, 1),
             planks(length - 2),
             new build.Bridge(back_long, length - 2, plank, { slot: 0 }),
-            new ActionNode(() => { state.done++ }),
+            step_done(),
         ]
         const pours = []
         for (let i = 0; i < length - 2; i++) {
@@ -108,25 +113,18 @@ module.exports = function build_item_collect(long_dir, short_dir, { length = 3, 
             new NestNode(new look.Towards(back_long, 90), new input.Hold(ATTACK), wait_ms(500)),
             new NestNode(new look.Towards(back_long, 0), new input.Hold(ATTACK), new move.Dir(back_long, length - 3)),
         )))
-        steps.push(new ActionNode(() => { state.done++ }))
+        steps.push(step_done())
         return steps
     }
 
+    const guarded = [...floor(), ...wall(), ...water_bed(), ...wall(), ...railing()]
+    const pour = place_water() // goes down to pour: no fall guard
     return new SequenceNode(
         new move.Here(),
         new citadel.Fortify(),
         new ReactiveSequenceNode(
-            new progress.Set(() => state.done, 16, "Step"),
-            new SequenceNode(
-                new help.NoFall(0.5, new SequenceNode(
-                    ...floor(),
-                    ...wall(),
-                    ...water_bed(),
-                    ...wall(),
-                    ...railing(),
-                )),
-                ...place_water(), // goes down to pour: no fall guard
-            ),
+            new progress.Set(() => state.done, state.total, "Step"),
+            new SequenceNode(new help.NoFall(0.5, new SequenceNode(...guarded)), ...pour),
         ),
     )
 }

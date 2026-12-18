@@ -54,8 +54,7 @@ const service = {
             const status = runner.run(tree)
             logger.info(status === Status.SUCCESS ? `§a[bot] ${name} done.` : `§c[bot] ${name} stopped.`)
         } catch (e) {
-            Chat.log(`§4[bot] ${e.name ?? "Error"}: ${e.message}`)
-            report_error(job, e)
+            log_crash(job, e)
         } finally {
             job = null
             runner.pause(false)

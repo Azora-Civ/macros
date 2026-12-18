@@ -41,8 +41,7 @@ module.exports = function job(name, body, {
     /** What's been said this run: each announcement goes out once, whatever restarts. */
     const said = new Set()
     const say = (text) => new ActionNode(() => {
-        if (announce && !said.has(text)) logger.announce(text)
-        said.add(text)
+        if (announce) logger.announce_once(said, text)
     })
 
     const guarded = new NestNode(

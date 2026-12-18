@@ -81,8 +81,7 @@ const runner = {
             }
             if (status === Status.RUNNING) status = Status.FAILURE // stopped from outside
         } catch (e) {
-            Chat.log(`§4[bot] ${e.name ?? "Error"}: ${e.message}`)
-            report_error("The run", e)
+            log_crash("The run", e)
             status = Status.FAILURE
         } finally {
             try {

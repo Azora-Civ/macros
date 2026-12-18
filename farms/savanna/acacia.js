@@ -6,9 +6,9 @@ module.exports = layered({
     base: vec(8885, 79, 2554),
     spacing: 9,
     layers: 10,
-    layer: (start) => tasks.tree_farm(start,
-        10, 6, WEST,
-        15, 6, SOUTH,
-        "acacia", item.tools.axe,
-    ),
+    layer: (start) => tasks.tree_farm(start, {
+        wood: "acacia",
+        rows: 10, row_offset: 6, row_dir: WEST,
+        cols: 15, col_offset: 6, col_dir: SOUTH,
+    }),
 })

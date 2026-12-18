@@ -2,8 +2,8 @@
  * Chops an acacia tree from the bot's spot (where its trunk stood): the trunk above, then the
  * diagonal branches all around, at the spots acacia branches end up: rings of four spots, one on
  * each side. The trunk: a quick hit with the hoe clears leaves, then pick-block tells whether
- * there's a log; if so, it's chopped with the axe, and checked again (mining.Clear). Each ring, in
- * rounds (mining.ClearAll): a hoe hit on all four spots, then all four sampled, then the ones that
+ * there's a log; if so, it's chopped with the axe, and checked again (pick.Clear). Each ring, in
+ * rounds (pick.ClearAll): a hoe hit on all four spots, then all four sampled, then the ones that
  * had a log chopped; again until a round samples none. Meant as the `chop` of tasks.tree_basic
  * (tree_farm does that for acacia).
  *
@@ -24,11 +24,11 @@ module.exports = function chop_acacia(axe, { log = item("acacia_log"), hoe = ite
     const spot = (facing, right, up) => () => direction.relative_to(state.origin, facing, 0, right, up)
 
     /** Clear the leaf in front of `target` (hoe), and chop logs on that ray until pick-block finds none. */
-    const mine_logs = (target, sneak = false) => new mining.Clear(target, { log, axe, hoe, sneak, origin: () => state.origin })
+    const mine_logs = (target, sneak = false) => new pick.Clear(target, { log, axe, hoe, sneak, origin: () => state.origin })
 
     // each ring: a hoe hit on all four spots, sample all four, chop the ones that had a log;
     // again (hoe first every round) until a round samples nothing
-    const rings = RINGS.map(([right, up, sneak]) => new mining.ClearAll(
+    const rings = RINGS.map(([right, up, sneak]) => new pick.ClearAll(
         () => [NORTH, EAST, SOUTH, WEST].map(facing => spot(facing, right, up)()),
         { log, axe, hoe, sneak, origin: () => state.origin },
     ))
@@ -36,7 +36,7 @@ module.exports = function chop_acacia(axe, { log = item("acacia_log"), hoe = ite
     return new SequenceNode(
         new ActionNode(() => { state.origin = move.origin() }),
         // pick-block samples with a log: none (also after waiting for the first ones): fail
-        new mining.CarryLog(log),
+        new pick.CarryLog(log),
         mine_logs(spot(NORTH, ...TRUNK)),
         ...rings,
     )

@@ -74,13 +74,12 @@ function walkway(i) {
 /** The point to look at this tick: AIM from the middle of the feet block, at the player's own z. */
 function aim() {
     const player = vec.player()
-    const feet = vec(Math.floor(player.x) + 0.5, Math.floor(player.y + 0.01), Math.floor(player.z) + 0.5)
-    return feet.add(AIM).with({ z: player.z })
+    return player.center().with({ y: vec.feet_y() }).add(AIM).with({ z: player.z })
 }
 
 /** Presses use every other game tick while the child runs: each press is a use, twice as often as holding it. */
 const clicking = () => new DecoratorNode(() => {
-    if (Math.floor(runner.time() / mining.TICK_MS) % 2 === 0) input.want(USE)
+    if (Math.floor(runner.time() / wait.TICK_MS) % 2 === 0) input.want(USE)
 })
 
 /** Throws every lava bucket into the stream, looking the harvesting way. */

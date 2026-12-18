@@ -26,8 +26,7 @@ module.exports = function xp_up(level, { slot = 0 } = {}) {
                 new wait.Millis(100),
             ),
             new ActionNode(function* () {
-                const until = runner.time() + ms
-                while (runner.time() < until && total_xp() === state.xp) yield
+                yield* wait.until(() => total_xp() !== state.xp, ms)
             }),
         )
     }

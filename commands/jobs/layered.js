@@ -24,32 +24,7 @@ module.exports = {
             throw new Error(`${farm.name} has ${farm.layers - first} layers from here, the mask ${mask.length}`)
 
         const todo = [...mask].map((c, i) => c === "x" ? first + i : null).filter(i => i !== null)
-        /** Layers finished, so a retry after asking for help carries on with the next one. */
-        const done = new Set()
-        /** Layers announced as started: a retry runs a layer's steps again, but says so once. */
-        const started = new Set()
-        // ride from wherever the player is (also after you moved it while helping)
-        const ride_to = (index) => new move.Elevator(() => index - farm.current_layer())
-
-        const steps = todo.map(index => new SelectorNode(
-            new ConditionNode(() => done.has(index)),
-            new SequenceNode(
-                ride_to(index),
-                new ActionNode(() => {
-                    if (!started.has(index)) logger.announce(`started: ${farm.layer_name(index)}`)
-                    started.add(index)
-                }),
-                farm.layer(index),
-                new logger.Announce(`finished: ${farm.layer_name(index)}`),
-                new ActionNode(() => { done.add(index) }),
-            ),
-        ))
-
-        const body = new ReactiveSequenceNode(
-            new progress.Set(() => done.size, todo.length, "Layer"),
-            new SequenceNode(...steps, ride_to(first)),
-        )
         // the layers are announced one by one, not the whole run
-        return tasks.job(`${farm.name} ${mask}`, body, { ...farm, announce: false })
+        return tasks.job(`${farm.name} ${mask}`, farm.layers_work(todo, first), { ...farm, announce: false })
     },
 }

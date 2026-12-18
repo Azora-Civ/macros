@@ -17,14 +17,9 @@
 module.exports = function plant_square(sapling, square, { slot = 1, tries = 3 } = {}) {
     const PLANTS = 4
     return new ActionNode(function* plant_square() {
-        const [a, b] = resolve(square)
         const origin = move.origin()
-        const floor_y = Math.floor(origin.y)
         // aim a little into the block under each cell: the ray hits its top, the sapling goes on it
-        const spots = [[0, 0], [1, 0], [0, 1], [1, 1]].map(([i, j]) => origin
-            .add(direction.to_vec(a).scale(i))
-            .add(direction.to_vec(b).scale(j))
-            .with({ y: floor_y - 0.3 }))
+        const spots = direction.square(origin, resolve(square)).map(cell => cell.with({ y: Math.floor(origin.y) - 0.3 }))
 
         const before = inventory.count(sapling)
         if (before < PLANTS) throw new Error(`Need ${PLANTS - before} more ${sapling} to plant`)
