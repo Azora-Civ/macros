@@ -97,9 +97,6 @@ module.exports = function chop_dark_oak(axe, { trunk, log = item("dark_oak_log")
         // from the pillar, up in the leaves: a short hoe hit along each ray first, once (not
         // every round), so a leaf in front doesn't answer the pick-block
         ...(up > 0 ? { hoe, hoe_ms: 100, hoe_once: true } : {}),
-        // every ray rises (the eyes are below the lowest level aimed at): past a log it can only
-        // meet leaves, logs or air, never the walkway, so rays that share a direction are all chopped
-        shared_angle: 0,
     })
     /** The bottom face of `level` in every column of COLUMNS. */
     const at_level = (level) => COLUMNS.map(([i, j]) => [i, j, level])

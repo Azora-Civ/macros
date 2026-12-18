@@ -24,7 +24,7 @@ module.exports = {
             new look.Towards(EAST, 0),
             new wait.Millis(5000),
         ),
-        tasks.walk([SOUTH, 1], [EAST, 130], [NORTH, 1], [EAST, 5], [SOUTH, 1], { facing: WEST }),
+        new look.Forward(tasks.walk([SOUTH, 1], [EAST, 130], [NORTH, 1], [EAST, 5], [SOUTH, 1])),
         new look.Towards(WEST, 0, new SequenceNode(
             new wait.Millis(200),
             new move.Elevator(-1),
