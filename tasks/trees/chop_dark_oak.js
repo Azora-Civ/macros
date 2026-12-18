@@ -27,12 +27,15 @@
  *   3. the same, two levels higher (the fifth): the bottom of that level in the same columns, in
  *      the same order, after the third level is empty (so those rays come in through it)
  *
- *   4. pillars up 2 (on logs, in its own column, which step 2 cleared straight up) and does the
+ *   4. pillars up 2 (on logs, in its own column, which steps 2 and 3 cleared) and does the
  *      same again two levels higher (the seventh), plus the 8 columns of the second ring in line
  *      with the 2x2 (o above) one level lower (the sixth), after the corners
  *
  *   5. pillars up 1 more and does the eighth level: the 2x2, the attached columns and the second
  *      ring, all at that level (no corners)
+ *
+ *   From the pillar (4 and 5) each sweep starts with a 100 ms hoe hit along every ray, once
+ *   before its first round: up there leaves are in front, and would answer the pick-block.
  *
  *   Each target is the face between two blocks of its column (the level's and the one under it):
  *   a chop that finds it's hitting any other block (/cti on CivMC, the world elsewhere) lets go,
@@ -49,11 +52,12 @@
  * that for dark_oak).
  *
  * @param {any} axe
- * @param {{ trunk: [number, number], log?: any }} options
+ * @param {{ trunk: [number, number], log?: any, hoe?: any }} options
  *   trunk: the directions from the bot's corner to the other trunk columns; log: what pick-block
- *   samples with (default dark oak logs)
+ *   samples with (default dark oak logs); hoe: what clears
+ *   the leaves in front of the rays from the pillar (default any hoe)
  */
-module.exports = function chop_dark_oak(axe, { trunk, log = item("dark_oak_log") }) {
+module.exports = function chop_dark_oak(axe, { trunk, log = item("dark_oak_log"), hoe = item.tools.hoe }) {
     if (!trunk) throw new Error("chop_dark_oak needs `trunk`: the two directions from the bot's corner to the rest of its 2x2")
     const [a, b] = trunk
     const state = {}
@@ -90,6 +94,9 @@ module.exports = function chop_dark_oak(axe, { trunk, log = item("dark_oak_log")
      */
     const sweep = (targets, up = 0) => new mining.ClearAll(() => targets.map(([i, j, level]) => bottom(i, j, level)), {
         log, axe, origin: () => state.origin.add(vec(0, up, 0)),
+        // from the pillar, up in the leaves: a short hoe hit along each ray first, once (not
+        // every round), so a leaf in front doesn't answer the pick-block
+        ...(up > 0 ? { hoe, hoe_ms: 100, hoe_once: true } : {}),
         // every ray rises (the eyes are below the lowest level aimed at): past a log it can only
         // meet leaves, logs or air, never the walkway, so rays that share a direction are all chopped
         shared_angle: 0,
