@@ -22,8 +22,8 @@ const HEIGHT = 16
 const LOGS_PER_SAMPLE = 2
 /** With no logs in the inventory before a sample, how long to wait for the mined ones to be picked up. */
 const PICKUP_MS = 500
-/** Logs kept when dropping: one stack, so the next tree's samples work. */
-const KEEP_LOGS = 64
+/** Stacks of logs kept when dropping (the fullest, whatever its size), so the next tree's samples work. */
+const KEEP_LOG_STACKS = 1
 /** How far down it looks when throwing. */
 const DROP_PITCH = 55
 /** The pitches of the leaf sweep, from the ground: upwards only, so saplings around aren't hit. */
@@ -69,7 +69,7 @@ function only_if(name, node) {
  * @param {any} sapling what to replant
  * @param {{ log?: any, drop?: any[] | null | (() => any[] | null), center?: {x: number, y: number, z: number} | null, drop_dir?: number | null, chop?: BaseNode | null, plant?: BaseNode | null, hoe?: any, area?: ((position: any) => any) | null }} [options]
  *   log: the tree's log (needed for the default chop, which samples it with pick-block; of these
- *   it drops all but a stack); drop: items to throw away after replanting (none: nothing);
+ *   it drops all but one stack, its fullest); drop: items to throw away after replanting (none: nothing);
  *   center: what to throw towards (default: the way the player faces); drop_dir: a direction
  *   to throw in instead (e.g. NORTHWEST), whatever center is; chop: how to chop the tree, for
  *   trees that aren't a straight trunk (e.g. tasks.chop_acacia), by default straight up (see
@@ -92,9 +92,9 @@ module.exports = function tree_basic(axe, sapling, { log = null, drop = null, ce
         return direction.normalize(Math.floor(towards / 90) * 90 + 45)
     }
 
-    /** Drops all of `wanted`; of the log all but a stack, which pick-block needs. */
+    /** Drops all of `wanted`, whole stacks; of the log all but one stack, which pick-block needs. */
     const drop_node = (wanted) => log_key && item.of(wanted).key() === log_key
-        ? new inventory.DropAllBut(wanted, KEEP_LOGS)
+        ? new inventory.DropStacksBut(wanted, KEEP_LOG_STACKS)
         : new inventory.DropAll(wanted)
 
     return new SequenceNode(
