@@ -34,6 +34,10 @@
  *   5. pillars up 1 more and does the eighth level: the 2x2, the attached columns and the second
  *      ring, all at that level (no corners)
  *
+ *   Each target is the face between two blocks of its column (the level's and the one under it):
+ *   a chop that finds it's hitting any other block (/cti on CivMC, the world elsewhere) lets go,
+ *   and that ray is done (mining.ClearAll's skip).
+ *
  *   6. mines its pillar down (mining.Down) and stands in its corner again
  *
  * Ends where it started (the move origin too), so tasks.plant_square can replant from there
@@ -89,6 +93,9 @@ module.exports = function chop_dark_oak(axe, { trunk, log = item("dark_oak_log")
         // every ray rises (the eyes are below the lowest level aimed at): past a log it can only
         // meet leaves, logs or air, never the walkway, so rays that share a direction are all chopped
         shared_angle: 0,
+        // each target is on the face between two blocks of its column: only those two are its
+        // own; any other block hit (one in front, in another column) means this ray is done
+        skip: (pos, target) => !mining.touching(target).some(b => b.equals(pos)),
     })
     /** The bottom face of `level` in every column of COLUMNS. */
     const at_level = (level) => COLUMNS.map(([i, j]) => [i, j, level])
