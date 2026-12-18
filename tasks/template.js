@@ -17,7 +17,7 @@ module.exports = function template({ start, rows, spacing = 3 }) {
     for (let i = 0; i < rows; i++) spots.push(spot(vec.from(start).add(vec(0, 0, i * spacing))))
 
     return new SequenceNode(
-        new citadel.Bypass(false), // never break the farm itself
+        // (/ctb is turned off by the job every farm runs in: tasks.job)
         ...spots,
     )
 }

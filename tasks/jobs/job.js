@@ -3,6 +3,8 @@
  * the work:
  *
  *   - announces "started: <name>" and "finished: <name>" in the group (config announce_jobs)
+ *   - turns Citadel's bypass off (/ctb, see citadel.Bypass) before the work, so the bot can't
+ *     break reinforced blocks: the farm itself
  *   - stays joined: while disconnected the work waits (suspended, not restarted) and the bot rejoins
  *   - eats `food` when hungry (the work waits)
  *   - guards the work: low health / death (help.Healthy) and no progress for a while (help.Watchdog)
@@ -16,12 +18,14 @@
  *
  * @param {string} name shown in chat, on the HUD and in the announcements
  * @param {BaseNode} body the work
- * @param {{ announce?: boolean, logout?: boolean, food?: any, min_health?: number, stuck_ms?: number, server?: string, keep_layout?: boolean }} [options]
+ * @param {{ announce?: boolean, logout?: boolean, food?: any, min_health?: number, stuck_ms?: number, server?: string, keep_layout?: boolean, bypass?: boolean | null }} [options]
  *   announce: say started / finished (default true); logout: log out when done or asking for
  *   help (default true; config prevent_logout overrides it); food: what to eat (default: never
  *   eats); min_health: ask for help below this health (default 10 of 20); stuck_ms: ask for help
  *   after this long without progress (default 5 min); server: what to stay joined to (default:
- *   the current one); keep_layout: restore the inventory layout when done (default true)
+ *   the current one); keep_layout: restore the inventory layout when done (default true);
+ *   bypass: /ctb before the work (default false: off; true: on, for a job that breaks reinforced
+ *   blocks; null: leave it as it is)
  */
 module.exports = function job(name, body, {
     announce = true,
@@ -31,6 +35,7 @@ module.exports = function job(name, body, {
     stuck_ms = 5 * 60_000,
     server = world.current_world(),
     keep_layout = true,
+    bypass = false,
 } = {}) {
     const may_logout = () => logout && !config.get("prevent_logout")
     /** What's been said this run: each announcement goes out once, whatever restarts. */
@@ -60,7 +65,8 @@ module.exports = function job(name, body, {
     return new SequenceNode( // (the service already shows the job name on the HUD)
         say(`started: ${name}`),
         new NestNode(keep_layout ? new inventory.KeepLayout() : null, new BehaviourNode({ retry: true }, new SelectorNode(
-            work,
+            // again on every retry: after a rejoin, or someone toggled it while it was paused
+            new SequenceNode(...(bypass === null ? [] : [new citadel.Bypass(bypass)]), work),
             new SequenceNode( // failed: ask for help; after you resume, fail so the work runs again
                 new world.AskForHelp(() => help.describe(name), { logout: may_logout }),
                 new ActionNode(() => {

@@ -6,7 +6,7 @@
 
 /**
  * @typedef {{ name: string, area: InstanceType<typeof vec.Box>, tree: () => BaseNode,
- *     job_name?: () => string, announce?: boolean, logout?: boolean, food?: any }} Farm
+ *     job_name?: () => string, announce?: boolean, logout?: boolean, food?: any, bypass?: boolean | null }} Farm
  */
 module.exports = {
     NEARBY: 8,
@@ -19,6 +19,7 @@ module.exports = {
         require("./savanna/acacia"),
         require("./savanna/melon"),
         require("./dark_forest/jungle"),
+        require("./dark_forest/dark_oak"),
         ...require("./other/bleeze"),
     ],
 

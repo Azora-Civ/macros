@@ -9,7 +9,8 @@
  *          asking for help when it fails, logging out when done.
  *
  * Optional, for the frame (see tasks/jobs/job.js): announce, logout, food, min_health, stuck_ms,
- * keep_layout (default true: when done, the items go back in the slots they were in at the start).
+ * keep_layout (default true: when done, the items go back in the slots they were in at the start),
+ * bypass (default false: /ctb is turned off before the work, so the bot can't break the farm).
  */
 module.exports = {
     name: "Template farm",

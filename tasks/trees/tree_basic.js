@@ -67,7 +67,7 @@ function only_if(name, node) {
  *
  * @param {any} axe what to chop with
  * @param {any} sapling what to replant
- * @param {{ log?: any, drop?: any[] | null | (() => any[] | null), center?: {x: number, y: number, z: number} | null, drop_dir?: number | null, chop?: BaseNode | null, plant?: BaseNode | null, hoe?: any }} [options]
+ * @param {{ log?: any, drop?: any[] | null | (() => any[] | null), center?: {x: number, y: number, z: number} | null, drop_dir?: number | null, chop?: BaseNode | null, plant?: BaseNode | null, hoe?: any, area?: ((position: any) => any) | null }} [options]
  *   log: the tree's log (needed for the default chop, which samples it with pick-block; of these
  *   it drops all but a stack); drop: items to throw away after replanting (none: nothing);
  *   center: what to throw towards (default: the way the player faces); drop_dir: a direction
@@ -75,9 +75,11 @@ function only_if(name, node) {
  *   trees that aren't a straight trunk (e.g. tasks.chop_acacia), by default straight up (see
  *   the top); plant: how to replant (e.g. tasks.plant_square for a 2x2), by default one sapling
  *   below; hoe: what to sweep the leaves with after the default chop (setting tree_sweep_leaves;
- *   default any hoe). drop may be a function, resolved each time the node starts.
+ *   default any hoe); area: where the bot may go while at it, given the tree's spot (default
+ *   its column; a chop that steps into the rest of a 2x2 needs that too). drop may be a
+ *   function, resolved each time the node starts.
  */
-module.exports = function tree_basic(axe, sapling, { log = null, drop = null, center = null, drop_dir = null, chop = null, plant = null, hoe = item.tools.hoe } = {}) {
+module.exports = function tree_basic(axe, sapling, { log = null, drop = null, center = null, drop_dir = null, chop = null, plant = null, hoe = item.tools.hoe, area = null } = {}) {
     if (!chop && !log) throw new Error("tree_basic: the default chop needs `log` (to sample with pick-block)")
     const state = {}
     const log_key = log && item.of(log).key()
@@ -99,8 +101,8 @@ module.exports = function tree_basic(axe, sapling, { log = null, drop = null, ce
         // clean state
         new ActionNode(() => {
             state.position = move.origin()
-            // its column: a chop may climb (tasks.chop_dark_oak pillars up)
-            state.box = vec.box(state.position, state.position.add(vec(0, HEIGHT, 0)))
+            // its column (a chop may climb), or the chop's own area
+            state.box = area?.(state.position) ?? vec.box(state.position, state.position.add(vec(0, HEIGHT, 0)))
             state.drop = resolve(drop) ?? []
         }),
         // run

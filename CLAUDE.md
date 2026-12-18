@@ -25,7 +25,7 @@ as-is) and starts `main.js`.
   ray is that item; under lag often a closer one that came back. Never model a shape (a tree's
   height, shift, branches) from such samples: check each direction directly by mining until the
   ray is empty (`mining.Clear`), and bound every wait by something the bot knows (its position,
-  its inventory). See `tasks/trees/chop_dark_oak.js`.
+  its inventory). See `mining.Clear` in `lib/mining.js`.
 - **Never depend on `old/`.** It holds the previous bot, kept only as inspiration; it is not
   shipped in releases and will be deleted.
 - **Globals over requires.** The user wants simple code with full IDE type awareness. A global

@@ -54,7 +54,16 @@ function tree_farm(start, rows, row_offset, row_direction, cols, col_offset, col
     const first_tree_pos = tree_vec2_to_pos(vec.ZERO)
     const far_tree_pos = tree_vec2_to_pos(vec(rows-1, cols-1, 0))
 
-    const full_bounds = vec.box(start, far_tree_pos.add(vec(0, 16, 0))) // high enough for a chop that climbs
+    // where the bot may be: the walkways and tree spots, high enough for a chop that climbs, and
+    // the area a chop works in (kind.area: e.g. the rest of a 2x2), at the corner trees
+    const reach = [
+        vec.box(start, far_tree_pos.add(vec(0, 16, 0))),
+        ...(kind.area ? [kind.area(first_tree_pos), kind.area(far_tree_pos)] : []),
+    ]
+    const full_bounds = vec.box(
+        vec(Math.min(...reach.map(b => b.min.x)), Math.min(...reach.map(b => b.min.y)), Math.min(...reach.map(b => b.min.z))),
+        vec(Math.max(...reach.map(b => b.max.x)), Math.max(...reach.map(b => b.max.y)), Math.max(...reach.map(b => b.max.z))),
+    )
     const tree_bounds = vec.box(first_tree_pos, far_tree_pos)
     const tree_bounds_size = tree_bounds.size()
     const last_id = rows * cols - 1
@@ -155,6 +164,7 @@ function tree_farm(start, rows, row_offset, row_direction, cols, col_offset, col
             plant: plant?.() ?? null,
             center: tree_bounds.center(),
             drop_dir: kind.drop_dir ?? null,
+            area: kind.area ?? null,
             drop: () => local_state.target_id % cols === cols - 1 || inventory_full() ? drops : null,
         })
         return new BehaviourNode({
@@ -310,7 +320,8 @@ function plain(id) {
 /**
  * Woods that aren't chopped straight up, by name: given { wood, axe, sapling, trunk }, how to
  * chop and replant one tree (functions building the nodes), which way to throw the drops
- * (drop_dir; default: towards the middle of the farm) and what a tree takes (per_tree:
+ * (drop_dir; default: towards the middle of the farm), where the bot may go meanwhile (area,
+ * given the tree's spot; default its column) and what a tree takes (per_tree:
  * saplings, axe_uses, hoe_uses; estimates, for farm.needs()).
  */
 const WOODS = {
@@ -322,6 +333,11 @@ const WOODS = {
         if (!trunk) throw new Error("A dark oak farm needs `trunk`: the two directions from the tree's spot to the rest of its 2x2")
         return {
             chop: () => tasks.chop_dark_oak(axe, { trunk, log: plain("dark_oak_log") }),
+            // the chop steps into the rest of the 2x2
+            area: (spot) => vec.box(spot, spot
+                .add(direction.to_vec(trunk[0]))
+                .add(direction.to_vec(trunk[1]))
+                .add(vec(0, 16, 0))),
             plant: () => tasks.plant_square(sapling, trunk),
             // away from the rest of the 2x2 (trunk [EAST, SOUTH]: the NW cell, so NORTHWEST):
             // towards the farm's middle the drops can land on the tree's own platform
