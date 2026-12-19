@@ -34,16 +34,13 @@ module.exports = function chop_straight(axe, { log, hoe = item.tools.hoe }) {
         child,
     )
     const mine = up(new inventory.Holding(axe, 0, new input.Hold(ATTACK, new wait.Millis(() => mining.log_time(LOGS_PER_SAMPLE)))))
-    // pick-block can't tell while a log is held: hold the axe first (see pick.Clear)
-    const hold_axe = new inventory.MoveTo(axe, 0, { select: true })
-    const sample = up(new pick.Picks(log))
+    const sample = up(new pick.Sample(log))
 
     const climb = new ActionNode(function* chop_up() {
         for (let mined = 0; mined < tasks.tree_basic.HEIGHT; mined += LOGS_PER_SAMPLE) {
             if ((yield* run_node(mine)) === Status.FAILURE) return Status.FAILURE
             // the logs just mined may take a moment to be picked up; none came down: nothing was there
             if (!(yield* wait.until(() => inventory.count(log) > 0, PICKUP_MS))) return
-            if ((yield* run_node(hold_axe)) === Status.FAILURE) return Status.FAILURE
             if ((yield* run_node(sample)) !== Status.SUCCESS) return // no log above: done
         }
     })

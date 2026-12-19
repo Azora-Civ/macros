@@ -49,10 +49,8 @@ const service = {
         job = name
         signals.set_running(true)
         runner.pause(false)
-        logger.info(`§a[bot] Started ${name}.`)
         try {
-            const status = runner.run(tree)
-            logger.info(status === Status.SUCCESS ? `§a[bot] ${name} done.` : `§c[bot] ${name} stopped.`)
+            runner.run(tree)
         } catch (e) {
             log_crash(job, e)
         } finally {

@@ -65,14 +65,24 @@ module.exports = function tree_farm(start, { wood, axe = item.tools.axe, logs = 
     }
 
     /**
+     * lined_up for a BehaviourNode's proceed: when not (it stops), remembered as the reason, for
+     * asking for help (help.failed: not said in chat, as a skip that fails has a way back).
+     */
+    function on_way(pos) {
+        if (lined_up(pos)) return true
+        help.failed("tree_farm", `Off the walkway to the tree at ${pos.floor()}, at ${vec.player().floor()}`)
+        return false
+    }
+
+    /**
      * Of the cells of the tree at `spot`, the one the bot comes to first: lined up with it (on
      * its walkway), the nearest. `spot` itself when none is.
      */
     function entry_cell(spot) {
         const player = vec.player()
-        const on_way = kind.cells(spot).filter(lined_up)
-        if (on_way.length === 0) return spot
-        return on_way.reduce((best, cell) => cell.distance(player) < best.distance(player) ? cell : best)
+        const lined = kind.cells(spot).filter(lined_up)
+        if (lined.length === 0) return spot
+        return lined.reduce((best, cell) => cell.distance(player) < best.distance(player) ? cell : best)
     }
 
     // walk into a tree while hitting with an empty hand: passing means it was mined,
@@ -85,7 +95,7 @@ module.exports = function tree_farm(start, { wood, axe = item.tools.axe, logs = 
                     local_state.target = grid.pos(local_state.target_id)
                     return true
                 },
-                proceed: () => lined_up(local_state.target),
+                proceed: () => on_way(local_state.target),
                 goal: () => local_state.target.same_block(vec.player()),
                 goal_always: true,
                 retry: () => {
@@ -123,7 +133,7 @@ module.exports = function tree_farm(start, { wood, axe = item.tools.axe, logs = 
                     local_state.reached = false
                     return true
                 },
-                proceed: () => local_state.reached || lined_up(local_state.target),
+                proceed: () => local_state.reached || on_way(local_state.target),
                 goal: () => state.completed_tree >= local_state.target_id,
             }, new SequenceNode(
                 new progress.Set(0, 2, "Approaching"),
@@ -230,8 +240,8 @@ module.exports = function tree_farm(start, { wood, axe = item.tools.axe, logs = 
     // help.Needs: when this fails, asking for help says what the rest of the harvest is missing
     // after a pause it plans again from where the player is: you can move it anywhere in the farm
     // (at the start or not) while paused, and it carries on from there
-    const node = new help.Needs(() => node.needs(), new FreshAfterPauseNode(new ReactiveSequenceNode(
-        new move.Within(full_bounds),
+    // (left the farm's bounds: it walks back in and plans again, see move.StayIn)
+    const node = new help.Needs(() => node.needs(), new FreshAfterPauseNode(new move.StayIn(full_bounds, new ReactiveSequenceNode(
         new progress.Set(() => state.completed_tree + 1, grid.last_id + 1, "Tree"),
         new SequenceNode(
             // up a tree (a dark oak chop halted halfway by a pause): come down first, then plan
@@ -248,7 +258,7 @@ module.exports = function tree_farm(start, { wood, axe = item.tools.axe, logs = 
                 ),
             ),
         ),
-    )))
+    ))))
 
     // for whoever restocks, outside: inventory.missing(farm.needs()) is the shortfall
     /** Trees still to do this harvest (all of them once a harvest is done). */

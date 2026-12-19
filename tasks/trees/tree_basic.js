@@ -65,9 +65,8 @@ function tree_basic(axe, sapling, { log = null, drop = null, center = null, drop
             state.box = area?.(state.position) ?? vec.box(state.position, state.position.add(vec(0, HEIGHT, 0)))
             state.drop = resolve(drop) ?? []
         }),
-        // run
-        new ReactiveSequenceNode(
-            new move.Within(() => state.box),
+        // run, in its column (or area): pushed out, it walks back onto its spot and starts again
+        new move.StayIn(() => state.box,
             new SequenceNode(
                 // mine top
                 only_if("tree_do_mine", chop ?? tasks.chop_straight(axe, { log, hoe })),
@@ -93,7 +92,8 @@ function tree_basic(axe, sapling, { log = null, drop = null, center = null, drop
                         ),
                     )
                 ),
-            )
+            ),
+            { back: () => state.position },
         )
     )
 }

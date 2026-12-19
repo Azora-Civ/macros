@@ -35,7 +35,7 @@
  *   5. pillars up 1 more and does the eighth level: the 2x2, the attached columns and the second
  *      ring, all at that level (no corners)
  *
- *   From the pillar (4 and 5) each sweep starts with a 100 ms hoe hit along every ray, once
+ *   From the pillar (4 and 5) each sweep starts with a short hoe hit (pick.HOE_MS) along every ray, once
  *   before its first round: up there leaves are in front, and would answer the pick-block.
  *
  *   6. mines its pillar down (mining.Down) and stands in its corner again
@@ -94,7 +94,7 @@ module.exports = function chop_dark_oak(axe, { trunk, log = item("dark_oak_log")
         log, axe, origin: () => state.origin.add(vec(0, up, 0)),
         // from the pillar, up in the leaves: a short hoe hit along each ray first, once (not
         // every round), so a leaf in front doesn't answer the pick-block
-        ...(up > 0 ? { hoe, hoe_ms: 100, hoe_once: true } : {}),
+        ...(up > 0 ? { hoe, hoe_mode: "once" } : {}),
     })
     /** The bottom face of `level` in every column of COLUMNS. */
     const at_level = (level) => COLUMNS.map(([i, j]) => [i, j, level])
