@@ -62,7 +62,7 @@
 /** Logs the pillar takes (2 up, then 1): with fewer the tree is taken as done (it didn't grow). */
 const PILLAR_LOGS = 3
 /** Ticks the hit at the ground before pillaring lasts: a sapling there breaks, the ground doesn't. */
-const GROUND_HIT_TICKS = 2
+const GROUND_HIT_TICKS = 1
 
 module.exports = function chop_dark_oak(axe, { trunk, log = item("dark_oak_log"), hoe = item.tools.hoe }) {
     if (!trunk) throw new Error("chop_dark_oak needs `trunk`: the two directions from the bot's corner to the rest of its 2x2")

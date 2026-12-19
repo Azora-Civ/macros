@@ -87,7 +87,7 @@ function tree_basic(axe, sapling, { log = null, drop = null, center = null, drop
                         new move.Steer(() => state.position),
                         new look.Towards(drop_yaw(), DROP_PITCH),
                         new SequenceNode(
-                            new wait.Ticks(4), // let the camera turn first
+                            new wait.Ticks(2), // let the camera turn first
                             ...state.drop.map(drop_node),
                         ),
                     )

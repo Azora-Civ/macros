@@ -23,9 +23,11 @@ const SPARE_AXE_USES = 3
  * snaking through one. At the end of a row, or when the inventory is full, it drops the logs,
  * leaves, sticks and apples (uncompacted, unnamed).
  *
- * When mining fails (most likely out of axes or saplings: farm.needs() says what the rest of the
- * harvest takes) it walks back to the start and fails. After a pause it plans again from wherever
- * the player is.
+ * When mining fails (most likely out of axes, saplings or blocks: farm.needs() says what the
+ * rest of the harvest takes) it comes down to the ground at that tree and fails there. After a
+ * pause it plans again from wherever the player is: standing in a tree that isn't done, it does
+ * that tree again (not the one before: walking back from up a tree could get stuck on the way
+ * and take a done tree for one still standing).
  *
  * @param {any} start where the layer starts, below the first tree of row 0
  * @param {{ wood: string, axe?: any, logs?: number, rows: number, row_offset: number, row_dir: number, cols: number, col_offset: number, col_dir: number, chop?: (() => BaseNode) | null, plant?: (() => BaseNode) | null, trunk?: [number, number] | null }} options
@@ -205,9 +207,12 @@ module.exports = function tree_farm(start, { wood, axe = item.tools.axe, logs = 
                     const in_tree = kind.cells(grid.pos(id)).some(cell => vec.player().same_block(cell))
                     const step = local_state.forward ? 1 : -1
 
+                    // in a tree not done yet (a chop that failed): that tree again
+                    const unfinished = in_tree && id > state.completed_tree
+
                     local_state.from_id = id
-                    local_state.skip_id = in_tree ? skip_target(id, step) : null
-                    if (local_state.forward) local_state.target_id = in_tree ? id + 1 : id
+                    local_state.skip_id = in_tree && !unfinished ? skip_target(id, step) : null
+                    if (local_state.forward) local_state.target_id = in_tree && !unfinished ? id + 1 : id
                     else local_state.target_id = id - 1
                 }),
                 new SelectorNode(
@@ -252,8 +257,8 @@ module.exports = function tree_farm(start, { wood, axe = item.tools.axe, logs = 
                     traverse(false),
                     new ActionNode(() => { state.completed_tree = -1 }), // next run is a new harvest
                 ),
-                new SequenceNode( // failed (out of items): back to start, and fail for whoever refills
-                    traverse(false),
+                new SequenceNode( // failed (out of items): down at this tree, and fail for whoever refills
+                    new mining.Down(Math.floor(start.y), { axe }),
                     new ActionNode(() => Status.FAILURE),
                 ),
             ),
