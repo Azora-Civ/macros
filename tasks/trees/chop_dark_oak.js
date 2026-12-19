@@ -40,6 +40,10 @@
  *
  *   6. mines its pillar down (mining.Down) and stands in its corner again
  *
+ *   A level that has no logs (2 or 3 chopped none) ends the chop there: the tree is shorter, or
+ *   hasn't grown. Steps 4-6 only with PILLAR_LOGS logs carried: fewer means the tree hasn't grown (the base gave
+ *   none), so it's taken as done and tree_basic replants.
+ *
  * Ends where it started (the move origin too), so tasks.plant_square can replant from there
  * (tree_basic does that after the chop).
  *
@@ -55,6 +59,8 @@
  *   samples with (default dark oak logs); hoe: what clears
  *   the leaves in front of the rays from the pillar (default any hoe)
  */
+/** Logs the pillar takes (2 up, then 1): with fewer the tree is taken as done (it didn't grow). */
+const PILLAR_LOGS = 3
 /** Ticks the hit at the ground before pillaring lasts: a sapling there breaks, the ground doesn't. */
 const GROUND_HIT_TICKS = 2
 
@@ -114,26 +120,16 @@ module.exports = function chop_dark_oak(axe, { trunk, log = item("dark_oak_log")
         })
     }
 
-    return new SequenceNode(
-        new ActionNode(() => {
-            state.origin = move.origin()
-            state.trunk = resolve(trunk) // which corner it stands in may change per tree (see tree_farm)
-        }),
-        // 1. the base, round the 2x2, and back
-        timed("1 base",
-            new mining.MoveMine(cell(1, 0), { tool: axe }),
-            new mining.MoveMine(cell(1, 1), { tool: axe }),
-            new mining.MoveMine(cell(0, 1), { tool: axe }),
-            new move.To(() => state.origin),
-        ),
+    const level_2 = sweep(at_level(2))
+    const level_4 = sweep(at_level(4))
 
-        // 2. the third level, trunk and branches: sampled, then chopped (the 2x2 first)
-        timed("2 level 2",
-            new pick.CarryLog(log), // pick-block samples with one (the base just gave some)
-            sweep(at_level(2)),
-        ),
-        // 3. two levels higher, the same way
-        timed("3 level 4", sweep(at_level(4))),
+    /** `nodes` in sequence, only when `clear` (a pick.ClearAll that ran) chopped any log. */
+    const if_found = (clear, name, ...nodes) => new DynamicNode(() => clear.found > 0
+        ? new SequenceNode(...nodes)
+        : new ActionNode(() => logger.debug(`dark oak: no logs at ${name}; the rest is skipped`)))
+
+    /** Steps 4-6: up the pillar, the levels from there, and down again. */
+    const upper = new SequenceNode(
         // 4. up 2 on logs (a stack is carried for sampling: in the sample slot already), then two
         // levels higher again, plus the second ring one level lower
         timed("4 pillar 2",
@@ -156,6 +152,37 @@ module.exports = function chop_dark_oak(axe, { trunk, log = item("dark_oak_log")
         timed("6 down",
             new mining.Down(() => Math.floor(state.origin.y), { axe, at: () => state.origin }),
             new ActionNode(() => move.set_origin(state.origin)),
+        ),
+    )
+
+    return new SequenceNode(
+        new ActionNode(() => {
+            state.origin = move.origin()
+            state.trunk = resolve(trunk) // which corner it stands in may change per tree (see tree_farm)
+        }),
+        // 1. the base, round the 2x2, and back
+        timed("1 base",
+            new mining.MoveMine(cell(1, 0), { tool: axe }),
+            new mining.MoveMine(cell(1, 1), { tool: axe }),
+            new mining.MoveMine(cell(0, 1), { tool: axe }),
+            new move.To(() => state.origin),
+        ),
+
+        // 2. the third level, trunk and branches: sampled, then chopped (the 2x2 first)
+        timed("2 level 2",
+            new pick.CarryLog(log), // pick-block samples with one (the base just gave some)
+            level_2,
+        ),
+        // a level with no logs: the tree ends below it (or hasn't grown), the rest is skipped
+        if_found(level_2, "level 2",
+            // 3. two levels higher, the same way
+            timed("3 level 4", level_4),
+            if_found(level_4, "level 4",
+                // 4-6 pillar on logs: only with enough for the pillar; else taken as done
+                new DynamicNode(() => inventory.count(log) >= PILLAR_LOGS
+                    ? upper
+                    : new ActionNode(() => logger.debug(`dark oak: ${inventory.count(log)} logs, not enough to pillar; taken as done`))),
+            ),
         ),
     )
 }

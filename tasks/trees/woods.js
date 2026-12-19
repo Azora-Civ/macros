@@ -42,6 +42,24 @@ module.exports = function woods(wood, { axe, trunk = null }) {
     return { ...straight, ...shape, per_tree: { ...straight.per_tree, ...shape.per_tree } }
 }
 
+/**
+ * Walks round a 2x2 from the corner the bot stands in (`corner`: the directions to the rest of
+ * it), through the other three cells and back: picks up the items that got stuck on it. Plain
+ * walking, no attack, so the saplings just planted stay. The move origin is the corner again after.
+ */
+function round_square(corner) {
+    return new ActionNode(function* round_square() {
+        const origin = move.origin()
+        const dirs = resolve(corner)
+        for (const [i, j] of [[1, 0], [1, 1], [0, 1], [0, 0]]) {
+            if ((yield* run_node(new move.To(direction.cell(origin, dirs, i, j)))) === Status.FAILURE) {
+                throw new Error("Couldn't walk round the 2x2")
+            }
+        }
+        move.set_origin(origin)
+    })
+}
+
 /** An item, uncompacted and unnamed. */
 function plain(id) {
     return item(id).compacted(false).named(false)
@@ -62,7 +80,8 @@ const SHAPES = {
         const corner_trunk = () => corner
         return {
             chop: () => tasks.chop_dark_oak(axe, { trunk: corner_trunk, log }),
-            plant: () => tasks.plant_square(sapling, corner_trunk),
+            // then round the 2x2 and back, picking up items left lying on the platform
+            plant: () => new SequenceNode(tasks.plant_square(sapling, corner_trunk), round_square(corner_trunk)),
             cells: (spot) => direction.square(spot, trunk),
             // each of the 2x2's directions turned around when the entry lies that way from the spot
             enter: (spot, entry) => {
