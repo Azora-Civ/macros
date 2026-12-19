@@ -50,6 +50,6 @@ module.exports = {
 
         const def = config.definition(String(name))
         Chat.log(`[config] ${def.name}: ${config.format(config.get(def.name))} `
-            + `(${def.type}, default ${config.format(def.default)}). ${def.description}`)
+            + `(${def.choices ? def.choices.join(" / ") : def.type}, default ${config.format(def.default)}). ${def.description}`)
     },
 }
