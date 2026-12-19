@@ -11,9 +11,14 @@ module.exports = {
     logout: false,
 
     tree: () => {
-        // for 3 s: walk forward, click attack once at the start, use every other tick
-        return new input.Keys({
-            [ATTACK]: input.HOLD,
-        }, new wait.Millis(3000))
+        // walk a square of 5 blocks while turning to face the way: it should stop on each corner
+        // without walking past it and back
+        return new look.Forward(new SequenceNode(
+            new move.Here(),
+            new move.Dir(EAST, 5),
+            new move.Dir(SOUTH, 5),
+            new move.Dir(WEST, 5),
+            new move.Dir(NORTH, 5),
+        ))
     }
 }
