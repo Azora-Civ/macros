@@ -94,14 +94,17 @@ module.exports = function chop_dark_oak(axe, { trunk, log = item("dark_oak_log")
 
     /**
      * Samples and chops the bottom faces of `targets` ([i, j, level]), standing `up` blocks above
-     * its corner, rechecked until empty.
+     * its corner, rechecked until empty. `.clear` is the pick.ClearAll (its `found`).
      */
-    const sweep = (targets, up = 0) => new pick.ClearAll(() => targets.map(([i, j, level]) => bottom(i, j, level)), {
-        log, axe, origin: () => state.origin.add(vec(0, up, 0)),
-        // from the pillar, up in the leaves: a short hoe hit along each ray first, once (not
-        // every round), so a leaf in front doesn't answer the pick-block
-        ...(up > 0 ? { hoe, hoe_mode: "once" } : {}),
-    })
+    const sweep = (targets, up = 0) => {
+        const clear = new pick.ClearAll(() => targets.map(([i, j, level]) => bottom(i, j, level)), {
+            log, axe,
+            // from the pillar, up in the leaves: a short hoe hit along each ray first, once (not
+            // every round), so a leaf in front doesn't answer the pick-block
+            ...(up > 0 ? { hoe, hoe_mode: "once" } : {}),
+        })
+        return Object.assign(new move.Steer(() => state.origin.add(vec(0, up, 0)), clear), { clear })
+    }
     /** The bottom face of `level` in every column of COLUMNS. */
     const at_level = (level) => COLUMNS.map(([i, j]) => [i, j, level])
     /** The bottom face of `level` in the 2x2 and the columns attached to it (no corners). */
@@ -123,8 +126,8 @@ module.exports = function chop_dark_oak(axe, { trunk, log = item("dark_oak_log")
     const level_2 = sweep(at_level(2))
     const level_4 = sweep(at_level(4))
 
-    /** `nodes` in sequence, only when `clear` (a pick.ClearAll that ran) chopped any log. */
-    const if_found = (clear, name, ...nodes) => new DynamicNode(() => clear.found > 0
+    /** `nodes` in sequence, only when `swept` (a sweep that ran) chopped any log. */
+    const if_found = (swept, name, ...nodes) => new DynamicNode(() => swept.clear.found > 0
         ? new SequenceNode(...nodes)
         : new ActionNode(() => logger.debug(`dark oak: no logs at ${name}; the rest is skipped`)))
 

@@ -21,8 +21,6 @@ as-is) and starts `main.js`.
 - **The bot is blind.** Never use `World.getBlock` or any other world/block reads: they are not
   allowed on the server. The bot only knows its own inventory, position and what the server sends
   (chat, scoreboard, open menus). Decide things by acting (e.g. "could I walk into it?").
-  One exception, for testing off CivMC: where CivMC answers through /cti, other servers may read
-  the block in the crosshair instead (`mining.Chop`'s `skip`), always gated on not being on CivMC.
 - **Pick-block means a ray, not a block.** A pick-block hit only says the *first* block on the
   ray is that item; under lag often a closer one that came back. Never model a shape (a tree's
   height, shift, branches) from such samples: check each direction directly by mining until the
