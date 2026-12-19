@@ -9,6 +9,7 @@
  *   description - shown by `/bot help config <name>`
  *   type        - "boolean" | "int" | "number" | "string"
  *   default     - value used when the user has not set one (must match `type`)
+ *   choices     - optional: the only values allowed (e.g. ["never", "always"])
  *
  * Values the user sets are stored outside the bot folder, so they survive restarts and updates.
  * Changing a default here only affects users who never set that variable themselves.
@@ -47,9 +48,10 @@ module.exports = [
     },
     {
         name: "prevent_logout",
-        description: "Stay logged in when a script finishes or fails, instead of logging out, so you don't have to queue again. Sends a Discord alert instead.",
-        type: "boolean",
-        default: false,
+        description: "Stay logged in when a script finishes or fails, so you don't have to queue again: never (always log out), when_queue (only when /listq shows anyone queued for main) or always (sends a Discord alert instead).",
+        type: "string",
+        choices: ["never", "when_queue", "always"],
+        default: "when_queue",
     },
     {
         name: "reinforce_group",

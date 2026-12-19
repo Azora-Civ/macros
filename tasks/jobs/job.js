@@ -12,7 +12,8 @@
  *     logs out, and pauses. Once you've fixed it and resumed, the work runs again; farms keep
  *     their state in their tree, so they carry on where they stopped.
  *   - when done: puts the items back in the slots they were in at the start (inventory.KeepLayout),
- *     then logs out (or, with config prevent_logout, sends an alert instead)
+ *     then logs out (or, with config prevent_logout always, sends an alert instead; with
+ *     when_queue it stays when CivMC has a queue, see world.Leave)
  *
  *   tasks.job("Oak farm", tree, { food: item("baked_potato") })
  *
@@ -20,7 +21,7 @@
  * @param {BaseNode} body the work
  * @param {{ announce?: boolean, logout?: boolean, food?: any, min_health?: number, stuck_ms?: number, server?: string, keep_layout?: boolean, bypass?: boolean | null }} [options]
  *   announce: say started / finished (default true); logout: log out when done or asking for
- *   help (default true; config prevent_logout overrides it); food: what to eat (default: never
+ *   help (default true; config prevent_logout always overrides it); food: what to eat (default: never
  *   eats); min_health: ask for help below this health (default 10 of 20); stuck_ms: ask for help
  *   after this long without progress (default 5 min); server: what to stay joined to (default:
  *   the current one); keep_layout: restore the inventory layout when done (default true);
@@ -37,7 +38,7 @@ module.exports = function job(name, body, {
     keep_layout = true,
     bypass = false,
 } = {}) {
-    const may_logout = () => logout && !config.get("prevent_logout")
+    const may_logout = () => logout && config.get("prevent_logout") !== "always"
     /** What's been said this run: each announcement goes out once, whatever restarts. */
     const said = new Set()
     const say = (text) => new ActionNode(() => {
@@ -78,7 +79,7 @@ module.exports = function job(name, body, {
         new SelectorNode(
             new SequenceNode(new ConditionNode(may_logout), new world.Leave()),
             new ActionNode(() => {
-                if (logout) logger.alert(`${name} finished; staying logged in (prevent_logout)`)
+                if (logout) logger.alert(`${name} finished; staying logged in (prevent_logout always)`)
             }),
         ),
     )
