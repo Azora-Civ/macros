@@ -80,11 +80,18 @@ const service = {
     job: () => job,
 }
 
-/** Every pass of the runner, also while paused: the status, and the job on the HUD. */
+/** Every pass of the runner, also while paused: the status. */
 runner.hooks.push(() => {
-    const paused = runner.is_paused()
-    set_status(`${paused ? "paused" : "running"} ${job}`)
-    if (!paused) ui.line("§b" + job) // not while paused: the lines are only cleared by a tick
+    set_status(`${runner.is_paused() ? "paused" : "running"} ${job}`)
+})
+
+/**
+ * The job on the HUD, once per tick. An action, not a hook: hooks run every pass (1-2 ms) but the
+ * lines are only cleared once a tick, so a hook would add it many times. It runs after ui's action,
+ * so it's the first line of the next tick, above the tree's.
+ */
+runner.actions.push(() => {
+    if (runner.running) ui.line(job, 0x00FF00)
 })
 
 /** @type {typeof service} */
