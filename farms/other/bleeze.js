@@ -14,7 +14,8 @@ const REACT_MS = 10_000
 function alert_unless_moved(text, group, ms) {
     return new ActionNode(function* () {
         const start = vec.player()
-        if (yield* wait.until(() => vec.player().distance(start) > 0.5, ms)) return logger.info("§6[bot] " + text)
+        if (yield* wait.until_ms(() => vec.player().distance(start) > 0.5, ms))
+            return logger.info("§6[bot] " + text)
         logger.alert(text, group)
     })
 }

@@ -30,11 +30,11 @@ module.exports = function plant_square(sapling, square, { slot = 1, tries = 3 } 
                     new move.Steer(origin),
                     new inventory.Holding(sapling, slot),
                     new look.At(spot),
-                    new SequenceNode(new wait.Millis(100), new input.Hold(USE, new wait.Millis(100))),
+                    new SequenceNode(new wait.Ticks(2), new input.Hold(USE, new wait.Ticks(2))),
                 ))
                 if (status === Status.FAILURE) throw new Error(`Couldn't hold ${sapling}`)
             }
-            yield* run_node(new wait.Millis(300)) // let the count catch up
+            yield* wait.ticks(6) // let the count catch up
             if (before - inventory.count(sapling) >= PLANTS) return
         }
         logger.info(`Planted only ${before - inventory.count(sapling)} of ${PLANTS} ${sapling}; carrying on`)

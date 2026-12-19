@@ -35,7 +35,7 @@
  *   5. pillars up 1 more and does the eighth level: the 2x2, the attached columns and the second
  *      ring, all at that level (no corners)
  *
- *   From the pillar (4 and 5) each sweep starts with a short hoe hit (pick.HOE_MS) along every ray, once
+ *   From the pillar (4 and 5) each sweep starts with a short hoe hit (pick.HOE_TICKS) along every ray, once
  *   before its first round: up there leaves are in front, and would answer the pick-block.
  *
  *   6. mines its pillar down (mining.Down) and stands in its corner again
@@ -55,8 +55,8 @@
  *   samples with (default dark oak logs); hoe: what clears
  *   the leaves in front of the rays from the pillar (default any hoe)
  */
-/** How long the hit at the ground before pillaring lasts: a sapling there breaks, the ground doesn't. */
-const GROUND_HIT_MS = 100
+/** Ticks the hit at the ground before pillaring lasts: a sapling there breaks, the ground doesn't. */
+const GROUND_HIT_TICKS = 2
 
 module.exports = function chop_dark_oak(axe, { trunk, log = item("dark_oak_log"), hoe = item.tools.hoe }) {
     if (!trunk) throw new Error("chop_dark_oak needs `trunk`: the two directions from the bot's corner to the rest of its 2x2")
@@ -143,7 +143,7 @@ module.exports = function chop_dark_oak(axe, { trunk, log = item("dark_oak_log")
             new NestNode(
                 new move.Steer(() => state.origin),
                 new look.Towards(direction.of_player, 90),
-                new SequenceNode(new wait.Ticks(look.AIM_TICKS), new input.Hold(ATTACK, new wait.Millis(GROUND_HIT_MS))),
+                new SequenceNode(new wait.Ticks(look.AIM_TICKS), new input.Hold(ATTACK, new wait.Ticks(GROUND_HIT_TICKS))),
             ),
             new build.Pillar(2, log, { slot: pick.SAMPLE_SLOT }),
         ),

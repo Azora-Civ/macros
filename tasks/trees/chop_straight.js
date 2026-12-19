@@ -1,7 +1,7 @@
 /** Logs mined between two pick-block samples. */
 const LOGS_PER_SAMPLE = 2
-/** With no logs in the inventory before a sample, how long to wait for the mined ones to be picked up. */
-const PICKUP_MS = 500
+/** With no logs in the inventory before a sample, how many ticks to wait for the mined ones to be picked up. */
+const PICKUP_TICKS = 10
 /** The pitches of the leaf sweep, from the ground: upwards only, so saplings around aren't hit. */
 const SWEEP_PITCHES = [-50, -80]
 
@@ -33,14 +33,14 @@ module.exports = function chop_straight(axe, { log, hoe = item.tools.hoe }) {
         new look.Towards(direction.of_player, -90),
         child,
     )
-    const mine = up(new inventory.Holding(axe, 0, new input.Hold(ATTACK, new wait.Millis(() => mining.log_time(LOGS_PER_SAMPLE)))))
+    const mine = up(new inventory.Holding(axe, 0, new input.Hold(ATTACK, new wait.Ticks(() => mining.log_time(LOGS_PER_SAMPLE)))))
     const sample = up(new pick.Sample(log))
 
     const climb = new ActionNode(function* chop_up() {
         for (let mined = 0; mined < tasks.tree_basic.HEIGHT; mined += LOGS_PER_SAMPLE) {
             if ((yield* run_node(mine)) === Status.FAILURE) return Status.FAILURE
             // the logs just mined may take a moment to be picked up; none came down: nothing was there
-            if (!(yield* wait.until(() => inventory.count(log) > 0, PICKUP_MS))) return
+            if (!(yield* wait.until(() => inventory.count(log) > 0, PICKUP_TICKS))) return
             if ((yield* run_node(sample)) !== Status.SUCCESS) return // no log above: done
         }
     })

@@ -56,8 +56,9 @@ const runner = {
         runner.stopping = false
         paused_total = 0
         paused_since = null
+        ticks = 0
         let status = Status.FAILURE
-        let last_tick = -1
+        let last_tick = -1 // the client tick of the last tree tick; -1: none since the start or a pause
 
         try {
             while (!runner.stopping) {
@@ -79,10 +80,13 @@ const runner = {
                 if (paused_since !== null) {
                     paused_total += Time.time() - paused_since
                     paused_since = null
+                    last_tick = -1 // the ticks paused don't count
                 }
 
                 const tick = wait.client_ticks()
                 if (tick !== last_tick) {
+                    // client ticks the bot missed (it was busy) count too: ticks go by the game
+                    ticks += last_tick < 0 ? 1 : tick - last_tick
                     last_tick = tick
                     status = tick_node(root)
                     for (const action of runner.actions) action()
@@ -142,6 +146,14 @@ const runner = {
     },
 
     /**
+     * The bot's clock in client ticks: how many went by while it ran this run, not counting pauses.
+     * Use it for timing game things (waits, timeouts) in nodes; it stands still within a tick.
+     */
+    ticks() {
+        return ticks
+    },
+
+    /**
      * The bot's clock in ms: like Time.time(), but it stands still while paused. Use it for
      * timing inside nodes (waits, timeouts, stuck checks), so a pause doesn't count.
      */
@@ -157,6 +169,8 @@ const PAUSED_SLEEP_MS = 20
 /** Total time spent paused this run, and when the current pause began (null when not paused). */
 let paused_total = 0
 let paused_since = null
+/** Client ticks while running, this run (see runner.ticks). */
+let ticks = 0
 
 /** @type {typeof runner} */
 globalThis.runner = runner

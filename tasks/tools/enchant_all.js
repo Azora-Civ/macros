@@ -31,7 +31,7 @@ module.exports = function enchant_all(wanted, yaw, pitch) {
             const target = inv.getItemToEnchant()
             if (!target || target.isEmpty() || target.isEnchanted()) return
             inv.doEnchant(2) // the bottom option: level 30
-            yield* inventory.pause(250)
+            yield* inventory.pause(5)
         }
         throw new Error("Enchanting didn't work")
     })
@@ -45,6 +45,6 @@ module.exports = function enchant_all(wanted, yaw, pitch) {
         new inventory.Craft(lapis, { until: 3 }),
         new inventory.MoveTo(null, 0, { select: true }), // an empty hand: use opens the table
         new look.Towards(yaw, pitch, new menu.Using("Enchanting Table", new SequenceNode(put_in, enchant))),
-        new wait.Millis(1000),
+        new wait.Ticks(20),
     ))
 }

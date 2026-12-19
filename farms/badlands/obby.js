@@ -34,8 +34,8 @@ const LENGTH = SOUTH_Z - NORTH_Z
 const AIM = vec(-0.5, 3.1, 0)
 /** How many blocks before the end of a walkway it drops the lava buckets (the stream doesn't reach the end). */
 const DROP_BEFORE_END = 4
-/** How long walking may make no progress before it counts as stuck (move.To's default is 2 s). */
-const STUCK_MS = 8000
+/** Ticks walking may make no progress before it counts as stuck (move.To's default is 40). */
+const STUCK_TICKS = 160
 
 const HOTBAR_SLOT = 1
 /**
@@ -77,16 +77,14 @@ function aim() {
     return player.center().with({ y: vec.feet_y() }).add(AIM).with({ z: player.z })
 }
 
-/** Presses use every other game tick while the child runs: each press is a use, twice as often as holding it. */
-const clicking = () => new DecoratorNode(() => {
-    if (Math.floor(runner.time() / wait.TICK_MS) % 2 === 0) input.want(USE)
-})
+/** Presses use every other tick while the child runs: each press is a use, twice as often as holding it. */
+const clicking = () => new input.Keys({ [USE]: input.ALTERNATE })
 
 /** Throws every lava bucket into the stream, looking the harvesting way. */
 const drop_lava = () => new NestNode(
     new look.At(aim),
     new SequenceNode(
-        new wait.Millis(100), // let the camera turn first
+        new wait.Ticks(2), // let the camera turn first
         new inventory.DropAll(LAVA),
     ),
 )
@@ -123,7 +121,7 @@ const along = (w) => (vec.player().z - (w.from.z + 0.5)) * w.step
  */
 function* harvest_walkway(i) {
     const w = walkway(i)
-    const to = (pos) => new move.To(pos, { stuck_ms: STUCK_MS })
+    const to = (pos) => new move.To(pos, { stuck_ticks: STUCK_TICKS })
 
     /** Harvests on the way to `stop`; out of stacks of 3+, combines the small ones, or else restocks. */
     function* harvest_to(stop) {

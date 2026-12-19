@@ -69,7 +69,7 @@ class ActionNode extends BaseNode {
  * its status. For steps whose order is decided while running (loops, retries). When the
  * generator is stopped early (halted), the node is halted too.
  *
- *   const status = yield* run_node(new wait.Millis(500))
+ *   const status = yield* run_node(new wait.Ticks(10))
  */
 function* run_node(node) {
     let status = Status.RUNNING

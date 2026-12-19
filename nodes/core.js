@@ -55,7 +55,7 @@ function tick_child(node) {
 
 /**
  * `value`, or what it returns if it's a function. Lets a node take a fixed value or one that's
- * worked out when it runs: `new wait.Millis(() => mine_time)`.
+ * worked out when it runs: `new wait.Ticks(() => mine_ticks)`.
  */
 function resolve(value) {
     return typeof value === "function" ? value() : value

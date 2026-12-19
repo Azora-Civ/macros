@@ -15,18 +15,18 @@ module.exports = function xp_up(level, { slot = 0 } = {}) {
     const bottle = item("experience_bottle")
     const state = {}
 
-    /** Holds `what` and right-clicks once, looking down; then waits (up to `ms`) for XP to change. */
-    function use(what, ms) {
+    /** Holds `what` and right-clicks once, looking down; then waits (up to `ticks`) for XP to change. */
+    function use(what, ticks) {
         return new SequenceNode(
             new ActionNode(() => { state.xp = total_xp() }),
             new NestNode(
                 new inventory.Holding(what, slot),
                 new look.Towards(direction.of_player, 90),
                 new input.Hold(USE),
-                new wait.Millis(100),
+                new wait.Ticks(2),
             ),
             new ActionNode(function* () {
-                yield* wait.until(() => total_xp() !== state.xp, ms)
+                yield* wait.until(() => total_xp() !== state.xp, ticks)
             }),
         )
     }
@@ -35,13 +35,13 @@ module.exports = function xp_up(level, { slot = 0 } = {}) {
     const step = new DynamicNode(() => {
         const use_emerald = xp_needed(resolve(level)) >= 90 && inventory.count(emerald) + inventory.count(item("emerald_block")) > 0
         return use_emerald
-            ? new SequenceNode(new inventory.Craft(emerald, { until: 1 }), use(emerald, 250))
+            ? new SequenceNode(new inventory.Craft(emerald, { until: 1 }), use(emerald, 5))
             : new SequenceNode(
                 new SelectorNode(
                     new inventory.Has(bottle),
                     new SequenceNode(new inventory.Craft(emerald, { until: 1 }), new inventory.Craft(bottle, { until: 1 })),
                 ),
-                use(bottle, 500),
+                use(bottle, 10),
             )
     })
 

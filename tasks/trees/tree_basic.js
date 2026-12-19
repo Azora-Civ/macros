@@ -77,7 +77,7 @@ function tree_basic(axe, sapling, { log = null, drop = null, center = null, drop
                     new inventory.Holding(sapling, 1),
                     new look.Towards(direction.of_player, 90),
                     new input.Hold(USE),
-                    new wait.Millis(200),
+                    new wait.Ticks(4),
                 )),
 
                 // drop
@@ -87,7 +87,7 @@ function tree_basic(axe, sapling, { log = null, drop = null, center = null, drop
                         new move.Steer(() => state.position),
                         new look.Towards(drop_yaw(), DROP_PITCH),
                         new SequenceNode(
-                            new wait.Millis(200), // let the camera turn first
+                            new wait.Ticks(4), // let the camera turn first
                             ...state.drop.map(drop_node),
                         ),
                     )

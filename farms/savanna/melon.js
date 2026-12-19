@@ -16,19 +16,19 @@ module.exports = {
         new NestNode( // press the button
             new look.Towards(EAST, 0),
             new input.Hold(USE),
-            new wait.Millis(100),
+            new wait.Ticks(2),
         ),
         tasks.walk([WEST, 135], [NORTH, 1], { facing: WEST }),
         new NestNode( // wait for the last melons to come down the lane
             new move.Steer(() => move.origin()),
             new look.Towards(EAST, 0),
-            new wait.Millis(5000),
+            new wait.Ticks(100),
         ),
         new look.Forward(tasks.walk([SOUTH, 1], [EAST, 130], [NORTH, 1], [EAST, 5], [SOUTH, 1])),
         new look.Towards(WEST, 0, new SequenceNode(
-            new wait.Millis(200),
+            new wait.Ticks(4),
             new move.Elevator(-1),
-            new wait.Millis(500),
+            new wait.Ticks(10),
             new menu.Using("Crafting Table",
                 new inventory.Craft(item("melon").exact(), { stack: true, all: true, drop: true })),
         )),

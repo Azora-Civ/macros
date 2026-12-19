@@ -51,9 +51,13 @@ as-is) and starts `main.js`.
 - **GraalJS pitfall:** `core/service.js` runs as a script, so its top-level `const`s become globals
   for every module and shadow `globalThis` names (in TDZ until set). Never declare one named like
   a bot global (runner, service, the libraries).
-- **Runner** (`core/runner.js`): each pass runs `hooks`, ticks the root via `tick_node`, then
-  `actions` (apply held keys, camera, HUD). On end: halt, actions once more, then `cleanups`.
-  `runner.time()` is a clock that stops while paused; use it for all timing in nodes.
+- **Runner** (`core/runner.js`): a loop of 1-2 ms passes. Each pass runs `hooks`; once per
+  client tick it ticks the root via `tick_node`, then `actions` (camera, movement keys, input
+  commit, HUD); every pass it runs `fast_actions` (input presses/releases keys). So one `yield`
+  is one tick. On end: halt, actions once more, then `cleanups`. Timing in nodes goes in ticks
+  (`runner.ticks()`, `wait.Ticks`, `wait.until(done, ticks)`) for game things; `runner.time()`
+  (ms, `wait.Millis`, `wait.until_ms`) only for clock things: chat replies, cooldowns, people.
+  Both stop while paused.
   It `load()`s the files in `nodes/` in order (so their top-level declarations are globals),
   then `lib/_index.js` (libraries as globals, in dependency order), then `tasks/_index.js`.
 - **Behaviour tree** (`nodes/`: `core`, `action`, `decorators`, `composites`, `behaviour`):

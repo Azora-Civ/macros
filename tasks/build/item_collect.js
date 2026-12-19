@@ -29,7 +29,6 @@ module.exports = function build_item_collect(long_dir, short_dir, { length = 3, 
     }
 
     const planks = (n) => new inventory.Craft(plank, { until: n, stack: true })
-    const wait_ms = (ms) => new wait.Millis(ms)
 
     function floor() {
         const steps = []
@@ -64,7 +63,7 @@ module.exports = function build_item_collect(long_dir, short_dir, { length = 3, 
             new input.Hold(SNEAK, new build.Bridge(back_long, length - 3, trapdoor, { slot: 1, pitch: 78 })),
             step_done(),
             tasks.walk([short_dir, 1], [back_long, 1]),
-            wait_ms(500),
+            new wait.Ticks(10),
         ]
     }
 
@@ -74,9 +73,9 @@ module.exports = function build_item_collect(long_dir, short_dir, { length = 3, 
         // a fence gate on each side: placed sneaking, then used (opened) without
         const gate = (forward) => [
             new build.Place(fence_gate, 2, at(sign * 0.5, 0.5, forward), { sneak: true }),
-            wait_ms(100),
+            new wait.Ticks(2),
             new inventory.Holding(fence_gate, 2, new build.Use(at(sign * 0.5, 0.5, forward))),
-            wait_ms(100),
+            new wait.Ticks(2),
         ]
 
         const steps = [tasks.walk([back_short, 1], [long_dir, 1])]
@@ -101,7 +100,7 @@ module.exports = function build_item_collect(long_dir, short_dir, { length = 3, 
         ]
         const pours = []
         for (let i = 0; i < length - 2; i++) {
-            pours.push(new inventory.Holding(water, 4, new build.Use(spot)), wait_ms(500))
+            pours.push(new inventory.Holding(water, 4, new build.Use(spot)), new wait.Ticks(10))
             // pick the water up again in between: only the ends stay sources
             if (i !== 0 && i !== length - 3) pours.push(new inventory.Holding(bucket, 4, new build.Use(spot)))
             pours.push(new look.Towards(short_dir, 64, new move.Dir(long_dir, 1)))
@@ -110,7 +109,7 @@ module.exports = function build_item_collect(long_dir, short_dir, { length = 3, 
         // break the planks it stood on to pour from
         steps.push(new inventory.Holding(item.tools.axe, 0, new SequenceNode(
             new look.Towards(back_long, 0, new move.Dir(back_long, 1)),
-            new NestNode(new look.Towards(back_long, 90), new input.Hold(ATTACK), wait_ms(500)),
+            new NestNode(new look.Towards(back_long, 90), new input.Hold(ATTACK), new wait.Ticks(10)),
             new NestNode(new look.Towards(back_long, 0), new input.Hold(ATTACK), new move.Dir(back_long, length - 3)),
         )))
         steps.push(step_done())
