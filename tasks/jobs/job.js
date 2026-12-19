@@ -6,7 +6,8 @@
  *   - turns Citadel's bypass off (/ctb, see citadel.Bypass) before the work, so the bot can't
  *     break reinforced blocks: the farm itself
  *   - stays joined: while disconnected the work waits (suspended, not restarted) and the bot rejoins
- *   - eats `food` when hungry (the work waits)
+ *   - eats item.food (cooked porkchop, steak, baked potato or bread) when hunger is below half,
+ *     until it's above 14 (the work waits)
  *   - guards the work: low health / death (help.Healthy) and no progress for a while (help.Watchdog)
  *   - when the work fails: asks for help, saying what's missing and what failed (help.describe),
  *     logs out, and pauses. Once you've fixed it and resumed, the work runs again; farms keep
@@ -15,23 +16,21 @@
  *     then logs out (or, with config prevent_logout always, sends an alert instead; with
  *     when_queue it stays when CivMC has a queue, see world.Leave)
  *
- *   tasks.job("Oak farm", tree, { food: item("baked_potato") })
+ *   tasks.job("Oak farm", tree, { min_health: 12 })
  *
  * @param {string} name shown in chat, on the HUD and in the announcements
  * @param {BaseNode} body the work
- * @param {{ announce?: boolean, logout?: boolean, food?: any, min_health?: number, stuck_ms?: number, server?: string, keep_layout?: boolean, bypass?: boolean | null }} [options]
+ * @param {{ announce?: boolean, logout?: boolean, min_health?: number, stuck_ms?: number, server?: string, keep_layout?: boolean, bypass?: boolean | null }} [options]
  *   announce: say started / finished (default true); logout: log out when done or asking for
- *   help (default true; config prevent_logout always overrides it); food: what to eat (default: never
- *   eats); min_health: ask for help below this health (default 10 of 20); stuck_ms: ask for help
- *   after this long without progress (default 5 min); server: what to stay joined to (default:
- *   the current one); keep_layout: restore the inventory layout when done (default true);
+ *   help (default true; config prevent_logout always overrides it); min_health: ask for help
+ *   below this health (default 10 of 20); stuck_ms: ask for help after this long without
+ *   progress (default 5 min); server: what to stay joined to (default: the current one); keep_layout: restore the inventory layout when done (default true);
  *   bypass: /ctb before the work (default false: off; true: on, for a job that breaks reinforced
  *   blocks; null: leave it as it is)
  */
 module.exports = function job(name, body, {
     announce = true,
     logout = true,
-    food = null,
     min_health = 10,
     stuck_ms = 5 * 60_000,
     server = world.current_world(),
@@ -55,10 +54,10 @@ module.exports = function job(name, body, {
     // (after a rejoin maybe somewhere else, lagged back: the work goes by where the player is)
     const work = new SuspendingSequenceNode(
         new world.StayJoined(server),
-        ...(food ? [new help.Needs(
-            () => item.list(...(inventory.food_level() < 14 ? [item.of(food).times(1)] : [])),
-            new inventory.Eat(food),
-        )] : []),
+        new help.Needs(
+            () => item.list(...(inventory.food_level() < inventory.EAT_BELOW ? [item.food.times(1)] : [])),
+            new inventory.Eat(),
+        ),
         guarded,
     )
 
