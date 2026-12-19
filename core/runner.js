@@ -1,9 +1,13 @@
 /*
  * Runs a behaviour tree. Each pass:
  *
- *   hooks -> root.tick() -> every action in runner.actions -> Time.sleep(1) -> repeat
+ *   hooks -> [once per client tick: root.tick() -> runner.actions] -> runner.fast_actions
+ *         -> Time.sleep(1) -> repeat
  *
- * until the root returns SUCCESS or FAILURE, runner.stop() is called, or something throws.
+ * The tree is ticked once per client tick (wait.client_ticks()), as the game can't act on
+ * anything faster. Fast actions run every pass (about every 1-2 ms), to apply what the last tick
+ * decided as soon as the game lets them (lib/input.js keeps the keys held that way).
+ * It runs until the root returns SUCCESS or FAILURE, runner.stop() is called, or something throws.
  * Actions are functions that apply what the tree decided to the game (held keys, camera, ...).
  * When the run ends, the root is halted and the actions run once more with
  * runner.running = false, so they can let go of everything; then every cleanup runs once.
@@ -31,6 +35,8 @@ for (const file of ["core", "action", "decorators", "composites", "behaviour"]) 
 const runner = {
     /** Functions run after every tick, and once more after the run ends. */
     actions: [],
+    /** Functions run every pass (every 1-2 ms), after the actions when the tree was ticked. */
+    fast_actions: [],
     /** Functions run at the start of every pass, also while paused. */
     hooks: [],
     /**
@@ -51,6 +57,7 @@ const runner = {
         paused_total = 0
         paused_since = null
         let status = Status.FAILURE
+        let last_tick = -1
 
         try {
             while (!runner.stopping) {
@@ -74,9 +81,14 @@ const runner = {
                     paused_since = null
                 }
 
-                status = tick_node(root)
-                runner.run_actions()
-                if (status !== Status.RUNNING) break
+                const tick = wait.client_ticks()
+                if (tick !== last_tick) {
+                    last_tick = tick
+                    status = tick_node(root)
+                    for (const action of runner.actions) action()
+                    if (status !== Status.RUNNING) break
+                }
+                for (const action of runner.fast_actions) action()
                 Time.sleep(1)
             }
             if (status === Status.RUNNING) status = Status.FAILURE // stopped from outside
@@ -96,9 +108,10 @@ const runner = {
         return status
     },
 
-    /** Call every action once. */
+    /** Call every action, then every fast action, once. */
     run_actions() {
         for (const action of runner.actions) action()
+        for (const action of runner.fast_actions) action()
     },
 
     /** Call every cleanup once; one that throws doesn't stop the others. */

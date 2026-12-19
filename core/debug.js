@@ -11,16 +11,9 @@ module.exports = {
     logout: false,
 
     tree: () => {
-        const start = vec.player()
-        const chest = start.add(vec(-1, 0, 0)) // TODO: the restock chest, next to start
-        const farm = tasks.tree_farm(start, {
-            wood: "dark_oak", trunk: [EAST, SOUTH],
-            rows: 1, row_offset: 5, row_dir: SOUTH,
-            cols: 1, col_offset: 8, col_dir: EAST,
-        })
-        // the frame (tasks.job) asks for help when this fails, saying what's missing
-        return new BehaviourNode({ retry: 3 }, new SelectorNode(
-            farm, // fails back at start when out of saplings or axes: the retry restocks
-        ))
+        // for 3 s: walk forward, click attack once at the start, use every other tick
+        return new input.Keys({
+            [ATTACK]: input.HOLD,
+        }, new wait.Millis(3000))
     }
 }
