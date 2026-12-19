@@ -3,7 +3,7 @@ const LOGS_PER_SAMPLE = 2
 /** With no logs in the inventory before a sample, how many ticks to wait for the mined ones to be picked up. */
 const PICKUP_TICKS = 10
 /** The pitches of the leaf sweep, from the ground: upwards only, so saplings around aren't hit. */
-const SWEEP_PITCHES = [-50, -80]
+const SWEEP_PITCHES = [-25, -70]
 
 /**
  * Chops a straight trunk from the bot's spot (where it stood), straight up. It doesn't guess the
