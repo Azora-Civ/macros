@@ -57,7 +57,7 @@ module.exports = function chop_dark_oak(axe, { trunk, log = item("dark_oak_log")
     /** Where logs of this tree may be (the 4x4, one more round, up to the top): /cti outside it lets go. */
     const area = () => vec.box(cell(-2, -2), cell(3, 3).add(vec(0, TOP_LEVEL + 1, 0)))
     /** Mines along the ray to `target` until no more cti (mining.ChopRun). */
-    const mine_toward = (target) => new mining.ChopRun(target, { axe, area })
+    const mine_toward = (target) => new mining.ChopRun(target, { axe, hoe, log, area })
     /**
      * Samples the ray to `target` first (pick.Sample): only when there's a log that way does it
      * mine toward it. No log carried: nothing found, nothing mined.
@@ -104,19 +104,6 @@ module.exports = function chop_dark_oak(axe, { trunk, log = item("dark_oak_log")
         // unshift (input.Hold lets go of it here)
     )
 
-    /** `nodes` in sequence; with debug on, says how long they took as step `name`. */
-    const timed = (name, ...nodes) => {
-        const sequence = new SequenceNode(...nodes)
-        return new ActionNode(function* timed_step() {
-            const started = runner.time()
-            try {
-                return yield* run_node(sequence)
-            } finally {
-                logger.debug(`dark oak ${name}: ${logger.seconds_since(started)}`)
-            }
-        })
-    }
-
     return new SequenceNode(
         // start in corner a
         new ActionNode(() => {
@@ -125,24 +112,23 @@ module.exports = function chop_dark_oak(axe, { trunk, log = item("dark_oak_log")
         }),
 
         // move mine to corner b
-        timed("b", new mining.MoveMine(() => cell(1, 0), { tool: axe }), corner(1, 0)),
+        new SequenceNode(new mining.MoveMine(() => cell(1, 0), { tool: axe }), corner(1, 0)),
 
         // go round: d is beside b (c is across from it)
         // go to d do the same
-        timed("d", new mining.MoveMine(() => cell(1, 1), { tool: axe }), corner(1, 1)),
+        new SequenceNode(new mining.MoveMine(() => cell(1, 1), { tool: axe }), corner(1, 1)),
         // go to c do the same
-        timed("c", new mining.MoveMine(() => cell(0, 1), { tool: axe }), corner(0, 1)),
+        new SequenceNode(new mining.MoveMine(() => cell(0, 1), { tool: axe }), corner(0, 1)),
         // go to a do the same
-        timed("a", new move.To(() => cell(0, 0)), corner(0, 0)),
+        new SequenceNode(new move.To(() => cell(0, 0)), corner(0, 0)),
 
         // next pillar up by 3 (from the middle of a, on logs: a stack is carried for sampling)
-        timed("pillar",
-            new move.To(() => state.origin),
+        new SequenceNode(new move.To(() => state.origin),
             new build.Pillar(PILLAR, log, { slot: pick.SAMPLE_SLOT }),
         ),
 
         // hold shift
-        timed("top", new input.Hold(SNEAK, new SequenceNode(
+        new SequenceNode(new input.Hold(SNEAK, new SequenceNode(
             // move to the center of the tree (abcd)
             new move.To(() => cell(0.5, 0.5).add(vec(0, PILLAR, 0)), { eps: STAND_TOLERANCE - 0.05 }),
             new move.Steer(() => cell(0.5, 0.5).add(vec(0, PILLAR, 0)), new SequenceNode(
@@ -156,8 +142,7 @@ module.exports = function chop_dark_oak(axe, { trunk, log = item("dark_oak_log")
         ))),
 
         // unshift, move back to center of a, remove pillar and done
-        timed("down",
-            new move.To(() => state.origin.add(vec(0, PILLAR, 0))),
+        new SequenceNode(new move.To(() => state.origin.add(vec(0, PILLAR, 0))),
             new mining.Down(() => Math.floor(state.origin.y), { axe, at: () => state.origin }),
         ),
 
