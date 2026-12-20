@@ -48,9 +48,9 @@ module.exports = [
     },
     {
         name: "prevent_logout",
-        description: "Stay logged in when a script finishes or fails, so you don't have to queue again: never (always log out), when_queue (only when /listq shows anyone queued for main) or always (sends a Discord alert instead).",
+        description: "Stay logged in when a script finishes or fails, so you don't have to queue again: never (always log out), when_queue (when /listq shows anyone queued for main, unless it's an emergency like low health), when_safe (unless it's an emergency) or always (sends a Discord alert instead).",
         type: "string",
-        choices: ["never", "when_queue", "always"],
+        choices: ["never", "when_queue", "when_safe", "always"],
         default: "when_queue",
     },
     {

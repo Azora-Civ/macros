@@ -10,11 +10,11 @@
  *     until it's above 14 (the work waits)
  *   - guards the work: low health / death (help.Healthy) and no progress for a while (help.Watchdog)
  *   - when the work fails: asks for help, saying what's missing and what failed (help.describe),
- *     logs out, and pauses. Once you've fixed it and resumed, the work runs again; farms keep
+ *     logs out (an emergency, like low health, skips the queue check: see world.Leave), and pauses. Once you've fixed it and resumed, the work runs again; farms keep
  *     their state in their tree, so they carry on where they stopped.
  *   - when done: puts the items back in the slots they were in at the start (inventory.KeepLayout),
  *     then logs out (or, with config prevent_logout always, sends an alert instead; with
- *     when_queue it stays when CivMC has a queue, see world.Leave)
+ *     when_queue it stays when CivMC has a queue, with when_safe it stays; see world.Leave)
  *
  *   tasks.job("Oak farm", tree, { min_health: 12 })
  *
@@ -67,7 +67,7 @@ module.exports = function job(name, body, {
             // again on every retry: after a rejoin, or someone toggled it while it was paused
             new SequenceNode(...(bypass === null ? [] : [new citadel.Bypass(bypass)]), work),
             new SequenceNode( // failed: ask for help; after you resume, fail so the work runs again
-                new world.AskForHelp(() => help.describe(name), { logout: may_logout }),
+                new world.AskForHelp(() => help.describe(name), { logout: may_logout, safe: () => !help.in_emergency() }),
                 new ActionNode(() => {
                     help.reset()
                     return Status.FAILURE
