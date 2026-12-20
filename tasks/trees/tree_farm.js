@@ -138,7 +138,6 @@ module.exports = function tree_farm(start, { wood, axe = item.tools.axe, logs = 
                 proceed: () => local_state.reached || on_way(local_state.target),
                 goal: () => state.completed_tree >= local_state.target_id,
             }, new SequenceNode(
-                new progress.Set(0, 2, "Approaching"),
                 // into the tree's first cell on the way (a 2x2 has several: the one it comes to).
                 // The bottom is mined even when the top isn't (tree_do_mine off): it would block
                 // the way and the planting
@@ -153,7 +152,6 @@ module.exports = function tree_farm(start, { wood, axe = item.tools.axe, logs = 
                     )
                 }),
                 new ActionNode(() => { local_state.reached = true }),
-                new progress.Set(1, 2, "Chopping"),
                 tree_node,
                 // back onto the tree's spot (a 2x2 entered by another corner: through the sapling),
                 // on the walkways for the next tree: on the way going back up a row, and where
