@@ -11,14 +11,22 @@ module.exports = {
     logout: false,
 
     tree: () => {
-        // walk a square of 5 blocks while turning to face the way: it should stop on each corner
-        // without walking past it and back
-        return new look.Forward(new SequenceNode(
+        // chop the dark oak whose NW log is 1 south of where it stands (its 2x2 east and south of
+        // that), the way tree_farm does: walking into that log first, then the chop from there
+        const axe = item.tools.axe
+        const state = {}
+        return new SequenceNode(
             new move.Here(),
-            new move.Dir(EAST, 5),
-            new move.Dir(SOUTH, 5),
-            new move.Dir(WEST, 5),
-            new move.Dir(NORTH, 5),
-        ))
+            new ActionNode(() => {
+                state.spot = move.origin().add(direction.to_vec(EAST))
+                state.started = runner.time()
+            }),
+            new mining.MoveMine(() => state.spot, { tool: axe }),
+            tasks.chop_dark_oak(axe, { trunk: [EAST, SOUTH] }),
+            // how long the tree took, from walking into its first log until back in its corner
+            new ActionNode(() => logger.info(`[debug] dark oak mined in ${logger.seconds_since(state.started)}`)),
+            // then the saplings in the 2x2, from its corner (where the chop ends)
+            tasks.plant_square(item("dark_oak_sapling"), [EAST, SOUTH]),
+        )
     }
 }

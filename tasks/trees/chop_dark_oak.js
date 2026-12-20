@@ -1,114 +1,91 @@
 /*
- * Chops a dark oak (2x2 trunk) from the corner of it the bot stands in. Being rebuilt step by
- * step; for now:
  *
- *   1. the base: walks round the 2x2 into each of the other three cells, chopping its way in
- *      (mining.MoveMine: the feet and head logs), then back into its own corner
+ * ---> x+
  *
- *        trunk [EAST, SOUTH], the bot in the NW cell:   B -> 1
- *                                                       ^    v
- *                                                       3 <- 2
+ *    fg    ^ z+
+ *   AABB   |
+ *  eAabBh  |
+ *  lCcdDi  |
+ *   CCDD   |
+ *    kj    |
  *
- *   2. the third level (feet, head, then this) of the trunk and the branches: from its corner,
- *      the bottom of that level in the 2x2 and the ring of 12 columns around it, nearest first,
- *      sampled and chopped with pick.ClearAll, rechecked until empty (aimed at the bottom
- *      face, so each ray comes in from below, through the level it cleared in step 1)
- *
- *        . . o o . .        a: a branch column attached to the 2x2, c: a corner one,
- *        . c a a c .        o: the second ring (steps 4 and 5), T: trunk, B: the bot
- *        o a B T a o
- *        o a T T a o
- *        . c a a c .
- *        . . o o . .
- *
- *      in that order: the 2x2 (its own column first), then the attached columns, then the
- *      corners, nearest first in each; all sampled and chopped in one pass per round
- *
- *   3. the same, two levels higher (the fifth): the bottom of that level in the same columns, in
- *      the same order, after the third level is empty (so those rays come in through it)
- *
- *   4. hits the ground at its feet for a moment (a tree not grown yet: its sapling is there, in
- *      the way of the pillar), pillars up 2 (on logs, in its own column, which steps 2 and 3 cleared) and does the
- *      same again two levels higher (the seventh), plus the 8 columns of the second ring in line
- *      with the 2x2 (o above) one level lower (the sixth), after the corners
- *
- *   5. pillars up 1 more and does the eighth level: the 2x2, the attached columns and the second
- *      ring, all at that level (no corners)
- *
- *   From the pillar (4 and 5) each sweep starts with a short hoe hit (pick.HOE_TICKS) along every ray, once
- *   before its first round: up there leaves are in front, and would answer the pick-block.
- *
- *   6. mines its pillar down (mining.Down) and stands in its corner again
- *
- *   A level that has no logs (2 or 3 chopped none) ends the chop there: the tree is shorter, or
- *   hasn't grown. Steps 4-6 only with PILLAR_LOGS logs carried: fewer means the tree hasn't grown (the base gave
- *   none), so it's taken as done and tree_basic replants.
- *
- * Ends where it started (the move origin too), so tasks.plant_square can replant from there
- * (tree_basic does that after the chop).
- *
- *   tasks.chop_dark_oak(item.tools.axe, { trunk: [EAST, SOUTH] })
- *
- * Meant as the `chop` of tasks.tree_basic, with tasks.plant_square as its `plant` (tree_farm does
- * that for dark_oak).
- *
- * @param {any} axe
- * @param {{ trunk: [number, number] | (() => [number, number]), log?: any, hoe?: any }} options
- *   trunk: the directions from the bot's corner to the other trunk columns (or a function giving
- *   them, worked out when it starts: tree_farm enters a 2x2 by whichever corner it comes to); log: what pick-block
- *   samples with (default dark oak logs); hoe: what clears
- *   the leaves in front of the rays from the pillar (default any hoe)
+ * y measured from feet
+ * y0 at feet
+ * y1 at knees
+ * y2 at head
+ * etc...
  */
-/** Logs the pillar takes (2 up, then 1): with fewer the tree is taken as done (it didn't grow). */
-const PILLAR_LOGS = 3
-/** Ticks the hit at the ground before pillaring lasts: a sapling there breaks, the ground doesn't. */
-const GROUND_HIT_TICKS = 1
+
+/*
+ * The offsets below are from the origin: the middle of the cell it's in (where move mine leaves
+ * it). Written for b; for the other cells they're mirrored, so x+ and z+ always point outwards,
+ * away from the rest of the 2x2 (x along trunk[0], z along trunk[1]).
+ */
+/** Where it stands in a cell: this far outwards from its middle, along both. */
+const STAND = 0.2
+/** How close to that it walks (move.To counts 0.05 more than its eps). */
+const STAND_TOLERANCE = 0.08
+/** Ray aims, [x, y, z]: the column beside it along x, along z, and the corner one. */
+const AIMS = [[1.8, 5, 0], [0, 5, 1.8], [1.39, 4, 1.39]]
+/** How high straight up aims. */
+const UP = 5
+/** The highest level a log can be at (a tree at most 8 tall: levels 0-7). */
+const TOP_LEVEL = 7
+/** How high the pillar goes. */
+const PILLAR = 3
+
+/*
+ * Columns as (i, j): i along trunk[0], j along trunk[1], a at (0, 0). In the picture (b at 1, 0):
+ * abcd the trunk, ABCD's the ring round it (its corners, and the sides next to abcd), efghijkl the
+ * second ring in line with the trunk.
+ */
+const TRUNK = [[0, 0], [1, 0], [0, 1], [1, 1]]
+const RING_SIDES = [[-1, 0], [-1, 1], [2, 0], [2, 1], [0, -1], [1, -1], [0, 2], [1, 2]]
+const RING_CORNERS = [[-1, -1], [2, -1], [-1, 2], [2, 2]]
+const SECOND_RING = [[-2, 0], [-2, 1], [3, 0], [3, 1], [0, -2], [1, -2], [0, 3], [1, 3]]
 
 module.exports = function chop_dark_oak(axe, { trunk, log = item("dark_oak_log"), hoe = item.tools.hoe }) {
     if (!trunk) throw new Error("chop_dark_oak needs `trunk`: the two directions from the bot's corner to the rest of its 2x2")
     const state = {}
 
-    /** The cell `i` along trunk[0] and `j` along trunk[1] from the bot's corner. */
-    const cell = (i, j) => () => direction.cell(state.origin, state.trunk, i, j)
+    /** The floor middle of cell (i, j): i along trunk[0], j along trunk[1], from a. */
+    const cell = (i, j) => direction.cell(state.origin, state.trunk, i, j)
+    /** For cell (i, j): the point `x`, `y`, `z` from its middle, outwards (mirrored for that cell). */
+    const point = (i, j, x, y, z) => direction.cell(cell(i, j), state.trunk, (i === 0 ? -1 : 1) * x, (j === 0 ? -1 : 1) * z).add(vec(0, y, 0))
+    /** Where logs of this tree may be (the 4x4, one more round, up to the top): /cti outside it lets go. */
+    const area = () => vec.box(cell(-2, -2), cell(3, 3).add(vec(0, TOP_LEVEL + 1, 0)))
+    /** Mines along the ray to `target` until no more cti (mining.ChopRun). */
+    const mine_toward = (target) => new mining.ChopRun(target, { axe, area })
 
-    /** The bottom face of `level` (0: feet) in cell (i, j), in its middle. */
-    const bottom = (i, j, level) => cell(i, j)().add(vec(0, level, 0))
-
-    /** 0: the 2x2, 1: a branch column attached to it, 2: a corner of the ring, 3: the second ring. */
-    const group = (i, j) => (i < -1 || i > 2 || j < -1 || j > 2) ? 3
-        : (i < 0 || i > 1 ? 1 : 0) + (j < 0 || j > 1 ? 1 : 0)
-    const order = ([i1, j1], [i2, j2]) => group(i1, j1) - group(i2, j2) || Math.hypot(i1, j1) - Math.hypot(i2, j2)
-
+    /** The middle of column (i, j) (cells from a, fractions allowed), `y` above a's feet. */
+    const at = (i, j, y) => cell(i, j).add(vec(0, y, 0))
+    /** The corner of column (i, j) farthest from the middle of the tree, `y` above a's feet. */
+    const far_corner = (i, j, y) => at(i + (i < 0.5 ? -0.5 : 0.5), j + (j < 0.5 ? -0.5 : 0.5), y)
     /**
-     * The 2x2 and the ring of branch columns around it, as (i, j): the 2x2, then the columns
-     * attached to it, then the corners; nearest to the bot's corner first in each.
+     * pick.ClearAll of `targets` (a function, worked out when it starts): sampled, each hit mined
+     * until no more cti, again until none; the hoe along each ray by `hoe_mode` ("always": each
+     * cycle, "once": at the start, "never").
      */
-    const COLUMNS = []
-    for (let i = -1; i <= 2; i++) {
-        for (let j = -1; j <= 2; j++) COLUMNS.push([i, j])
-    }
-    COLUMNS.sort(order)
+    const chop_all = (targets, hoe_mode) => new pick.ClearAll(targets, { log, axe, run: true, area, hoe, hoe_mode })
 
-    /** The 8 columns of the second ring in line with the 2x2 (two out from it, beside a trunk column). */
-    const RING_2 = [[-2, 0], [-2, 1], [3, 0], [3, 1], [0, -2], [1, -2], [0, 3], [1, 3]].sort(order)
+    /** Cell (i, j), the bot in it already. */
+    const corner = (i, j) => new SequenceNode(
+        // mine straight up until no more cti
+        new move.Steer(() => cell(i, j), mine_toward(() => cell(i, j).add(vec(0, UP, 0)))),
 
-    /**
-     * Samples and chops the bottom faces of `targets` ([i, j, level]), standing `up` blocks above
-     * its corner, rechecked until empty. `.clear` is the pick.ClearAll (its `found`).
-     */
-    const sweep = (targets, up = 0) => {
-        const clear = new pick.ClearAll(() => targets.map(([i, j, level]) => bottom(i, j, level)), {
-            log, axe,
-            // from the pillar, up in the leaves: a short hoe hit along each ray first, once (not
-            // every round), so a leaf in front doesn't answer the pick-block
-            ...(up > 0 ? { hoe, hoe_mode: "once" } : {}),
-        })
-        return Object.assign(new move.Steer(() => state.origin.add(vec(0, up, 0)), clear), { clear })
-    }
-    /** The bottom face of `level` in every column of COLUMNS. */
-    const at_level = (level) => COLUMNS.map(([i, j]) => [i, j, level])
-    /** The bottom face of `level` in the 2x2 and the columns attached to it (no corners). */
-    const no_corners = (level) => at_level(level).filter(([i, j]) => group(i, j) !== 2)
+        // hold shift for now
+        new input.Hold(SNEAK, new SequenceNode(
+            // on b walk towards x +.2, z +.2, low tolerance around .08
+            new move.To(() => point(i, j, STAND, 0, STAND), { eps: STAND_TOLERANCE - 0.05 }),
+            new move.Steer(() => point(i, j, STAND, 0, STAND), new SequenceNode(
+                // mine toward x +1.8, y +5, z 0 (rel to origin) until no more cti
+                // mine toward x 0, y +5, z +1.8 (rel to origin) until no more cti
+                // mine toward x +1.15, y +4, z +1.15 (rel to origin) until no more cti
+                ...AIMS.map(([x, y, z]) => mine_toward(() => point(i, j, x, y, z))),
+            )),
+        )),
+        // unshift (input.Hold lets go of it here)
+    )
 
     /** `nodes` in sequence; with debug on, says how long they took as step `name`. */
     const timed = (name, ...nodes) => {
@@ -123,69 +100,51 @@ module.exports = function chop_dark_oak(axe, { trunk, log = item("dark_oak_log")
         })
     }
 
-    const level_2 = sweep(at_level(2))
-    const level_4 = sweep(at_level(4))
-
-    /** `nodes` in sequence, only when `swept` (a sweep that ran) chopped any log. */
-    const if_found = (swept, name, ...nodes) => new DynamicNode(() => swept.clear.found > 0
-        ? new SequenceNode(...nodes)
-        : new ActionNode(() => logger.debug(`dark oak: no logs at ${name}; the rest is skipped`)))
-
-    /** Steps 4-6: up the pillar, the levels from there, and down again. */
-    const upper = new SequenceNode(
-        // 4. up 2 on logs (a stack is carried for sampling: in the sample slot already), then two
-        // levels higher again, plus the second ring one level lower
-        timed("4 pillar 2",
-            // a tree not grown yet leaves its sapling at the feet, where the pillar's first block
-            // goes: a short hit at the ground breaks it (instantly, with anything); the ground
-            // itself takes far longer, so it stays
-            new NestNode(
-                new move.Steer(() => state.origin),
-                new look.Towards(direction.of_player, 90),
-                new SequenceNode(new wait.Ticks(look.AIM_TICKS), new input.Hold(ATTACK, new wait.Ticks(GROUND_HIT_TICKS))),
-            ),
-            new build.Pillar(2, log, { slot: pick.SAMPLE_SLOT }),
-        ),
-        timed("4 level 6", sweep([...at_level(6), ...RING_2.map(([i, j]) => [i, j, 5])], 2)),
-        // 5. up 1 more, then one level higher: no corners, the second ring at the same level
-        timed("5 pillar 1", new build.Pillar(1, log, { slot: pick.SAMPLE_SLOT })),
-        timed("5 level 7", sweep([...no_corners(7), ...RING_2.map(([i, j]) => [i, j, 7])], 3)),
-
-        // 6. the pillar mined down, back in its corner (the origin tree_basic replants from)
-        timed("6 down",
-            new mining.Down(() => Math.floor(state.origin.y), { axe, at: () => state.origin }),
-            new ActionNode(() => move.set_origin(state.origin)),
-        ),
-    )
-
     return new SequenceNode(
+        // start in corner a
         new ActionNode(() => {
             state.origin = move.origin()
             state.trunk = resolve(trunk) // which corner it stands in may change per tree (see tree_farm)
         }),
-        // 1. the base, round the 2x2, and back
-        timed("1 base",
-            new mining.MoveMine(cell(1, 0), { tool: axe }),
-            new mining.MoveMine(cell(1, 1), { tool: axe }),
-            new mining.MoveMine(cell(0, 1), { tool: axe }),
+
+        // move mine to corner b
+        timed("b", new mining.MoveMine(() => cell(1, 0), { tool: axe }), corner(1, 0)),
+
+        // go round: d is beside b (c is across from it)
+        // go to d do the same
+        timed("d", new mining.MoveMine(() => cell(1, 1), { tool: axe }), corner(1, 1)),
+        // go to c do the same
+        timed("c", new mining.MoveMine(() => cell(0, 1), { tool: axe }), corner(0, 1)),
+        // go to a do the same
+        timed("a", new move.To(() => cell(0, 0)), corner(0, 0)),
+
+        // next pillar up by 3 (from the middle of a, on logs: a stack is carried for sampling)
+        timed("pillar",
             new move.To(() => state.origin),
+            new build.Pillar(PILLAR, log, { slot: pick.SAMPLE_SLOT }),
         ),
 
-        // 2. the third level, trunk and branches: sampled, then chopped (the 2x2 first)
-        timed("2 level 2",
-            new pick.CarryLog(log), // pick-block samples with one (the base just gave some)
-            level_2,
+        // hold shift
+        timed("top", new input.Hold(SNEAK, new SequenceNode(
+            // move to the center of the tree (abcd)
+            new move.To(() => cell(0.5, 0.5).add(vec(0, PILLAR, 0)), { eps: STAND_TOLERANCE - 0.05 }),
+            new move.Steer(() => cell(0.5, 0.5).add(vec(0, PILLAR, 0)), new SequenceNode(
+                // next aim at the far corners of y +7 for efghijkl and chopall (hoe each cycle)
+                chop_all(() => SECOND_RING.map(([i, j]) => far_corner(i, j, 7)), "always"),
+                // next aim at y +6 corner ABCD's  (so not directly adjacent to abcd) and ChopAll (no hoe)
+                chop_all(() => RING_CORNERS.map(([i, j]) => at(i, j, 6)), "never"),
+                // next aim at y +7 abcd and ABCD's without the corners and ChopAll (one cycle, hoe start)
+                chop_all(() => [...TRUNK, ...RING_SIDES].map(([i, j]) => at(i, j, 7)), "once"),
+            )),
+        ))),
+
+        // unshift, move back to center of a, remove pillar and done
+        timed("down",
+            new move.To(() => state.origin.add(vec(0, PILLAR, 0))),
+            new mining.Down(() => Math.floor(state.origin.y), { axe, at: () => state.origin }),
         ),
-        // a level with no logs: the tree ends below it (or hasn't grown), the rest is skipped
-        if_found(level_2, "level 2",
-            // 3. two levels higher, the same way
-            timed("3 level 4", level_4),
-            if_found(level_4, "level 4",
-                // 4-6 pillar on logs: only with enough for the pillar; else taken as done
-                new DynamicNode(() => inventory.count(log) >= PILLAR_LOGS
-                    ? upper
-                    : new ActionNode(() => logger.debug(`dark oak: ${inventory.count(log)} logs, not enough to pillar; taken as done`))),
-            ),
-        ),
+
+        // back in the middle of a, the move origin again: tree_basic replants from there
+        new move.To(() => state.origin),
     )
 }
