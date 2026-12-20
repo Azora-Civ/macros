@@ -121,6 +121,7 @@ module.exports = function tree_farm(start, { wood, axe = item.tools.axe, logs = 
         const local_state = {}
         const tree_node = tasks.tree_basic(axe, kind.sapling, {
             log: kind.log,
+            logs,
             chop: chop?.() ?? null,
             plant: plant?.() ?? null,
             center: grid.bounds.center(),

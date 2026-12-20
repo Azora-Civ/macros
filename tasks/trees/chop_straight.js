@@ -1,53 +1,43 @@
-/** Logs mined between two pick-block samples. */
-const LOGS_PER_SAMPLE = 2
-/** With no logs in the inventory before a sample, how many ticks to wait for the mined ones to be picked up. */
-const PICKUP_TICKS = 10
+/** Each log up the trunk must break within these shares of one log's time (mining.MineTimed). */
+const MIN_LOG_SHARE = 0.75
+const MAX_LOG_SHARE = 1.25
 /** The pitches of the leaf sweep, from the ground: upwards only, so saplings around aren't hit. */
 const SWEEP_PITCHES = [-25, -70]
 
 /**
- * Chops a straight trunk from the bot's spot (where it stood), straight up. It doesn't guess the
- * height: it mines LOGS_PER_SAMPLE logs, then asks pick-block whether there's still a log above,
- * and if so mines on and asks again, up to tasks.tree_basic.HEIGHT. Pick-block only knows logs
- * that are in the inventory, so it waits a moment for the first ones to be picked up, and stops
- * when none came (nothing was there).
+ * Chops a straight trunk from the bot's spot, straight up, while each log breaks in a log's time
+ * (mining.MineTimed): `logs` tall from its feet (a number or a function), or with none up to
+ * tasks.tree_basic.HEIGHT.
  *
  * With the setting tree_sweep_leaves on and a hoe carried, it then sweeps the leaves above: the
  * hoe held, attack held, the camera turning round at a few upward pitches (mining.Sweep).
  *
- * The default `chop` of tasks.tree_basic.
+ * The default `chop` of tasks.tree_basic. Fails when there's no axe.
  *
- *   tasks.chop_straight(item.tools.axe, { log: item("oak_log") })
- *
- * Fails when there's no axe.
+ *   tasks.chop_straight(item.tools.axe, { logs: 4 })
  *
  * @param {any} axe
- * @param {{ log: any, hoe?: any }} options log: what pick-block samples with; hoe: what sweeps
- *   the leaves (default any hoe)
+ * @param {{ hoe?: any, logs?: number | (() => number) | null }} [options] hoe: what sweeps the
+ *   leaves (default any hoe)
  */
-module.exports = function chop_straight(axe, { log, hoe = item.tools.hoe }) {
+module.exports = function chop_straight(axe, { hoe = item.tools.hoe, logs = null } = {}) {
     const state = {}
 
-    const up = (child) => new NestNode(
-        new move.Steer(() => state.position),
-        new look.Towards(direction.of_player, -90),
-        child,
-    )
-    const mine = up(new inventory.Holding(axe, 0, new input.Hold(ATTACK, new wait.Ticks(() => mining.log_time(LOGS_PER_SAMPLE)))))
-    const sample = up(new pick.Sample(log))
+    const height = () => (resolve(logs) ?? tasks.tree_basic.HEIGHT) + 2
+    /** The trunk's column: a /cti hit above it isn't this tree's. */
+    const area = () => vec.box(state.position, state.position.add(vec(0, height() - 1, 0)))
 
-    const climb = new ActionNode(function* chop_up() {
-        for (let mined = 0; mined < tasks.tree_basic.HEIGHT; mined += LOGS_PER_SAMPLE) {
-            if ((yield* run_node(mine)) === Status.FAILURE) return Status.FAILURE
-            // the logs just mined may take a moment to be picked up; none came down: nothing was there
-            if (!(yield* wait.until(() => inventory.count(log) > 0, PICKUP_TICKS))) return
-            if ((yield* run_node(sample)) !== Status.SUCCESS) return // no log above: done
-        }
+    const log_ticks = () => mining.block_ticks(mining.hardness.LOG)
+    const trunk = new mining.MineTimed(() => state.position.add(vec(0, tasks.tree_basic.HEIGHT, 0)), {
+        tool: axe,
+        min: () => MIN_LOG_SHARE * log_ticks(),
+        max: () => MAX_LOG_SHARE * log_ticks(),
+        area,
     })
 
     return new SequenceNode(
         new ActionNode(() => { state.position = move.origin() }),
-        climb,
+        new move.Steer(() => state.position, trunk),
         new SelectorNode(
             new ConditionNode(() => !config.get("tree_sweep_leaves") || inventory.count(hoe) === 0),
             new mining.Sweep(hoe, { origin: () => state.position, pitches: SWEEP_PITCHES }),

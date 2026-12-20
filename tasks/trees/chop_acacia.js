@@ -23,12 +23,13 @@ module.exports = function chop_acacia(axe, { log = item("acacia_log"), hoe = ite
     const spot = (facing, right, up) => () => direction.relative_to(state.origin, facing, 0, right, up)
 
     /** Clear the leaf in front of `target` (hoe), and chop logs on that ray until pick-block finds none. */
-    const mine_logs = (target) => new pick.Clear(target, { log, axe, hoe })
+    const clearing = { block: log, tool: axe, ticks: mining.chop_ticks, hoe }
+    const mine_logs = (target) => new pick.Clear(target, clearing)
 
     // each ring: a hoe hit on all four spots, sample all four, chop the ones that had a log;
     // again (hoe first every round) until a round samples nothing
     const rings = RINGS.map(([right, up, sneak]) => {
-        const clear = new pick.ClearAll(() => [NORTH, EAST, SOUTH, WEST].map(facing => spot(facing, right, up)()), { log, axe, hoe })
+        const clear = new pick.ClearAll(() => [NORTH, EAST, SOUTH, WEST].map(facing => spot(facing, right, up)()), clearing)
         return sneak ? new input.Hold(SNEAK, clear) : clear
     })
 

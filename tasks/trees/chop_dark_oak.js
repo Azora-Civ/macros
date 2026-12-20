@@ -27,6 +27,9 @@ const STAND = 0.2
 const STAND_EPS = 0.03
 /** Ray aims, [x, y, z]: the column beside it along x, along z, and the corner one. */
 const AIMS = [[1.8, 5, 0], [0, 5, 1.8], [1.39, 4, 1.39]]
+/** A block mined along a ray (MineTimed) must break within these shares of one log's time. */
+const MIN_LOG_SHARE = 0.75
+const MAX_LOG_SHARE = 1.25
 /** How high straight up aims. */
 const UP = 5
 /** The highest level a log can be at (a tree at most 8 tall: levels 0-7). */
@@ -60,9 +63,15 @@ module.exports = function chop_dark_oak(axe, { trunk, log = item("dark_oak_log")
     /** Where this tree's logs may be: a /cti hit outside it isn't this tree. */
     const area = () => vec.box(cell(-2, -2), at(3, 3, TOP_LEVEL + 1))
 
-    const mine_toward = (target) => new mining.ChopRun(target, { axe, hoe, log, area })
-    const mine_if_log = (target) => new pick.IfLog(target, log, mine_toward(target))
-    const chop_all = (targets, hoe_rounds) => new pick.ClearAll(targets, { log, axe, hoe, hoe_rounds, chop: mine_toward })
+    const log_ticks = () => mining.block_ticks(mining.hardness.LOG)
+    const mine_toward = (target) => new mining.MineTimed(target, {
+        tool: axe,
+        min: () => MIN_LOG_SHARE * log_ticks(),
+        max: () => MAX_LOG_SHARE * log_ticks(),
+        area,
+    })
+    const mine_if_log = (target) => new pick.IfFound(target, log, mine_toward(target))
+    const chop_all = (targets, hoe_rounds) => new pick.ClearAll(targets, { block: log, tool: axe, ticks: mining.chop_ticks, hoe, hoe_rounds })
     const sneak_at = (pos, child) => new input.Hold(SNEAK, new move.StandAt(pos, child, { eps: STAND_EPS }))
 
     /** Cell (i, j), the bot in it already. */

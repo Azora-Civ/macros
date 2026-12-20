@@ -22,7 +22,7 @@ as-is) and starts `main.js`.
   allowed on the server. The bot only knows its own inventory, position and what the server sends
   (chat, scoreboard, open menus). Decide things by acting (e.g. "could I walk into it?").
   One exception, for testing off CivMC: where CivMC answers through /cti, other servers may read
-  the block in the crosshair instead (`mining.ChopRun`), always gated on not being on CivMC.
+  the block in the crosshair instead (`mining.MineTimed`), always gated on not being on CivMC.
 - **Pick-block means a ray, not a block.** A pick-block hit only says the *first* block on the
   ray is that item; under lag often a closer one that came back. Never model a shape (a tree's
   height, shift, branches) from such samples: check each direction directly by mining until the
@@ -70,7 +70,7 @@ as-is) and starts `main.js`.
 - **Libraries** (`lib/`): `input`, `look`, `move` decorators only state what they want each
   tick; an action applies it after the tick. Positions are `vec`/`vec.box`; directions are yaws
   (globals SOUTH, EAST, ...). `wait` (nodes, and `wait.ms` / `wait.until` for generators),
-  `mining` (break times, `Chop`, `ChopRun`: along a ray while /cti names new blocks), `pick` (pick-block sampling, clearing rays of logs), `menu`,
+  `mining` (break times, `Mine`: one block for a given time, `MineTimed`: along a ray while each block breaks in a time window), `pick` (pick-block sampling, clearing rays of a block), `menu`,
   `inventory`, `item`, `citadel`, `world`, `progress` (`progress.set(done, total, task)`,
   nesting by node depth), `ui` (HUD lines, debug boxes).
 - **Commands** (`commands/`): one file per `/bot <name>` command, in a folder by what it
