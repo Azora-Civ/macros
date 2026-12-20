@@ -1,12 +1,13 @@
 /*
- * /bot layered <mask>   run several layers of the closest layered farm, from the layer at your
- *                       height upwards: x = farm this layer, o = skip it (y/n too, x3 = xxx). Afterwards it rides back
- *                       down. Nothing is checked: it trusts you to stand on the right lodestone.
+ * /bot layered <mask>   one letter per elevator stop, from the one you stand on upwards:
+ *                       x = run the farm at that stop, o = ride on (y/n too, x3 = xxx).
+ *                       A stop without a farm is skipped with a warning. Afterwards it rides
+ *                       back down to where you started.
  */
 const farms = require("../../farms/_index.js")
 
 /**
- * A mask as x (farm) and o (skip) per layer: case ignored, y is x, n is o, anything else is o,
+ * A mask as x (farm) and o (skip) per stop: case ignored, y is x, n is o, anything else is o,
  * and a number repeats the letter before it that many times in all (x3 is xxx).
  */
 function parse_mask(text) {
@@ -23,15 +24,49 @@ function parse_mask(text) {
     return mask
 }
 
-/** The layered farm closest to `pos`, however far; null when there's none. */
-function closest_layered(pos) {
-    const layered = farms.list.filter(farm => "layers" in farm)
-    return layered.reduce((best, farm) => !best || farm.area.distance(pos) < best.area.distance(pos) ? farm : best, null)
+/** The work of the farm at the player's position, announced; a warning when there's none. */
+function farm_here(stop, said) {
+    const farm = farms.find(vec.player())
+    if (!farm) {
+        return new ActionNode(() => logger.info(`§e[bot] No farm at stop ${stop + 1}: skipped`))
+    }
+    const name = farm.job_name?.() ?? farm.name
+    return new SequenceNode(
+        new ActionNode(() => logger.announce_once(said, `started: ${name}`)),
+        farm.tree(),
+        new logger.Announce(`finished: ${name}`),
+    )
+}
+
+/**
+ * Each stop of `mask` in turn, riding the elevator up to it; then back down to the first. A stop
+ * that's done is skipped when it runs again (a retry after asking for help).
+ */
+function stops_work(mask) {
+    const done = new Set()
+    const said = new Set()
+    let at = 0 // the stop the player is at, counted from where it started
+    const ride_to = (stop) => new SequenceNode(
+        new move.Elevator(() => stop - at),
+        new ActionNode(() => { at = stop }),
+    )
+    const steps = [...mask].map((letter, stop) => new SelectorNode(
+        new ConditionNode(() => done.has(stop)),
+        new SequenceNode(
+            ride_to(stop),
+            ...(letter === "x" ? [new DynamicNode(() => farm_here(stop, said))] : []),
+            new ActionNode(() => { done.add(stop) }),
+        ),
+    ))
+    return new ReactiveSequenceNode(
+        new progress.Set(() => done.size, mask.length, "Stop"),
+        new SequenceNode(...steps, ride_to(0)),
+    )
 }
 
 module.exports = {
-    help: "Runs layers of the closest layered farm, from the layer at your height up: "
-        + "a mask like xooxx or x2o3x (x/y = farm the layer, o/n = skip, a number repeats). Rides back down afterwards.",
+    help: "Runs the farms at elevator stops from here up: a mask like xooxx or x2o3x, one letter "
+        + "per stop (x/y = run the farm there, o/n = ride on, a number repeats). Rides back down afterwards.",
 
     /** @param {(args?: (builder: CommandBuilder) => CommandBuilder) => void} with_args */
     register(with_args) {
@@ -40,14 +75,8 @@ module.exports = {
 
     run(arg) {
         const mask = parse_mask(String(arg("mask", "")))
-        if (mask.length === 0) throw new Error("the mask is x (farm) and o (skip) per layer, e.g. xooxx or x2o3x")
-
-        const farm = closest_layered(vec.player())
-        if (!farm) throw new Error("there are no layered farms")
-        const first = farm.nearest_layer()
-
-        const todo = [...mask].map((c, i) => c === "x" ? first + i : null).filter(i => i !== null)
-        // the layers are announced one by one, not the whole run
-        return tasks.job(`${farm.name} ${mask}`, farm.layers_work(todo, first), { ...farm, announce: false })
+        if (mask.length === 0) throw new Error("the mask is x (farm) and o (skip) per stop, e.g. xooxx or x2o3x")
+        // the farms are announced one by one, not the whole run
+        return tasks.job(`Layered ${mask}`, stops_work(mask), { announce: false })
     },
 }

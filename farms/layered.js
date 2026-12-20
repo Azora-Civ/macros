@@ -10,7 +10,7 @@
  *   })
  *
  * Pressing the key on one of the lodestones runs that layer (announced as "Badlands Oak L3").
- * /bot layered <mask> runs several (farm.layers_work), riding the elevator in between.
+ * /bot layered <mask> runs several, riding the elevator in between (commands/jobs/layered.js).
  * Other fields (announce, logout, ...) are passed on like for any farm.
  */
 module.exports = function layered({ name, base, spacing, layers, layer, ...options }) {
@@ -39,12 +39,6 @@ module.exports = function layered({ name, base, spacing, layers, layer, ...optio
             return index
         },
 
-        /** The layer nearest to the player's height (0 = bottom), wherever the player is. */
-        nearest_layer() {
-            const index = Math.round((vec.player().y - base.y) / spacing)
-            return Math.min(Math.max(index, 0), layers - 1)
-        },
-
         /** The work of layer `index`. */
         layer(index) {
             return layer(farm.start(index), index)
@@ -53,34 +47,6 @@ module.exports = function layered({ name, base, spacing, layers, layer, ...optio
         /** The name of layer `index`, e.g. "Badlands Oak L3". */
         layer_name(index) {
             return `${name} L${index + 1}`
-        },
-
-        /**
-         * The work of layers `indices` (0 = bottom), in order, riding the elevator from wherever
-         * the player is to each, and at the end to layer `back_to`. Each layer is announced as
-         * started (once) and finished. A layer that's done is skipped when it runs again (a retry
-         * after asking for help): it carries on with the next one.
-         */
-        layers_work(indices, back_to) {
-            const done = new Set()
-            const said = new Set()
-            // ride from wherever the player is (also after you moved it while helping)
-            const ride_to = (index) => new move.Elevator(() => index - farm.current_layer())
-
-            const steps = indices.map(index => new SelectorNode(
-                new ConditionNode(() => done.has(index)),
-                new SequenceNode(
-                    ride_to(index),
-                    new ActionNode(() => logger.announce_once(said, `started: ${farm.layer_name(index)}`)),
-                    farm.layer(index),
-                    new logger.Announce(`finished: ${farm.layer_name(index)}`),
-                    new ActionNode(() => { done.add(index) }),
-                ),
-            ))
-            return new ReactiveSequenceNode(
-                new progress.Set(() => done.size, indices.length, "Layer"),
-                new SequenceNode(...steps, ride_to(back_to)),
-            )
         },
 
         job_name: () => farm.layer_name(farm.current_layer()),
