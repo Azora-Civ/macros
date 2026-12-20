@@ -47,13 +47,9 @@ function queue_test() {
 
 /** Chops the dark oak whose 2x2 lies east and south of where it stands, times it, replants. */
 function dark_oak() {
-    const axe = item.tools.axe
-    const state = {}
     return new SequenceNode(
         new move.Here(),
-        new ActionNode(() => { state.started = runner.time() }),
-        tasks.chop_dark_oak(axe, { trunk: [EAST, SOUTH] }),
-        new ActionNode(() => logger.info(`[debug] dark oak mined in ${logger.seconds_since(state.started)}`)),
+        new logger.Timed("[debug] dark oak mined", tasks.chop_dark_oak(item.tools.axe, { trunk: [EAST, SOUTH] }), { say: logger.info }),
         // then the saplings in the 2x2, from its corner (where the chop ends)
         tasks.plant_square(item("dark_oak_sapling"), [EAST, SOUTH]),
     )

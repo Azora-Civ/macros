@@ -23,8 +23,8 @@
  */
 /** Where it stands in a cell: this far outwards from its middle, along both. */
 const STAND = 0.2
-/** How close to that it walks (move.To counts 0.05 more than its eps). */
-const STAND_TOLERANCE = 0.08
+/** How close to that it walks: within 0.08 (move.To adds 0.05). */
+const STAND_EPS = 0.03
 /** Ray aims, [x, y, z]: the column beside it along x, along z, and the corner one. */
 const AIMS = [[1.8, 5, 0], [0, 5, 1.8], [1.39, 4, 1.39]]
 /** How high straight up aims. */
@@ -33,8 +33,8 @@ const UP = 5
 const TOP_LEVEL = 7
 /** How high the pillar goes. */
 const PILLAR = 3
-/** How far a far corner aim is moved towards the middle of the tree (along both), to stay in its column. */
-const FAR_CORNER_INSET = 0.1
+/** How far out from a column's middle a far corner aim is (along both): 0.1 inside its edge. */
+const FAR_CORNER = 0.4
 
 /*
  * Columns as (i, j): i along trunk[0], j along trunk[1], a at (0, 0). In the picture (b at 1, 0):
@@ -50,58 +50,36 @@ module.exports = function chop_dark_oak(axe, { trunk, log = item("dark_oak_log")
     if (!trunk) throw new Error("chop_dark_oak needs `trunk`: the two directions from the bot's corner to the rest of its 2x2")
     const state = {}
 
-    /** The floor middle of cell (i, j): i along trunk[0], j along trunk[1], from a. */
     const cell = (i, j) => direction.cell(state.origin, state.trunk, i, j)
-    /** For cell (i, j): the point `x`, `y`, `z` from its middle, outwards (mirrored for that cell). */
-    const point = (i, j, x, y, z) => direction.cell(cell(i, j), state.trunk, (i === 0 ? -1 : 1) * x, (j === 0 ? -1 : 1) * z).add(vec(0, y, 0))
-    /** Where logs of this tree may be (the 4x4, one more round, up to the top): /cti outside it lets go. */
-    const area = () => vec.box(cell(-2, -2), cell(3, 3).add(vec(0, TOP_LEVEL + 1, 0)))
-    /** Mines along the ray to `target` until no more cti (mining.ChopRun). */
-    const mine_toward = (target) => new mining.ChopRun(target, { axe, hoe, log, area })
-    /**
-     * Samples the ray to `target` first (pick.Sample): only when there's a log that way does it
-     * mine toward it. No log carried: nothing found, nothing mined.
-     */
-    const mine_if_log = (target) => new SelectorNode(
-        new InvertNode(mining.aimed(target, new pick.Sample(log))), // no log that way: done
-        mine_toward(target),
-    )
-
-    /** The middle of column (i, j) (cells from a, fractions allowed), `y` above a's feet. */
+    /** Column (i, j) (cells from a, along trunk[0] and trunk[1]; fractions allowed), `y` above a's feet. */
     const at = (i, j, y) => cell(i, j).add(vec(0, y, 0))
-    /**
-     * The corner of column (i, j) farthest from the middle of the tree, `y` above a's feet; moved
-     * FAR_CORNER_INSET towards the middle along both, so the aim is inside that column, not on its edge.
-     */
-    const far_corner = (i, j, y) => {
-        const edge = 0.5 - FAR_CORNER_INSET
-        return at(i + (i < 0.5 ? -edge : edge), j + (j < 0.5 ? -edge : edge), y)
-    }
-    /**
-     * pick.ClearAll of `targets` (a function, worked out when it starts): sampled, each hit mined
-     * until no more cti, again until none; the hoe along each ray by `hoe_mode` ("always": each
-     * cycle, "once": at the start, "never").
-     */
-    const chop_all = (targets, hoe_mode) => new pick.ClearAll(targets, { log, axe, run: true, area, hoe, hoe_mode })
+    const outward = (n) => n < 0.5 ? -1 : 1
+    /** In column (i, j): `x`, `y`, `z` from its middle, x and z outwards from the tree. */
+    const point = (i, j, x, y, z) => at(i + outward(i) * x, j + outward(j) * z, y)
+    const far_corner = (i, j, y) => point(i, j, FAR_CORNER, y, FAR_CORNER)
+    /** Where this tree's logs may be: a /cti hit outside it isn't this tree. */
+    const area = () => vec.box(cell(-2, -2), at(3, 3, TOP_LEVEL + 1))
+
+    const mine_toward = (target) => new mining.ChopRun(target, { axe, hoe, log, area })
+    const mine_if_log = (target) => new pick.IfLog(target, log, mine_toward(target))
+    const chop_all = (targets, hoe_rounds) => new pick.ClearAll(targets, { log, axe, hoe, hoe_rounds, chop: mine_toward })
+    const sneak_at = (pos, child) => new input.Hold(SNEAK, new move.StandAt(pos, child, { eps: STAND_EPS }))
 
     /** Cell (i, j), the bot in it already. */
     const corner = (i, j) => new SequenceNode(
         // mine straight up until no more cti
-        new move.Steer(() => cell(i, j), mine_toward(() => cell(i, j).add(vec(0, UP, 0)))),
+        new move.Steer(() => cell(i, j), mine_toward(() => at(i, j, UP))),
 
         // hold shift for now
-        new input.Hold(SNEAK, new SequenceNode(
-            // on b walk towards x +.2, z +.2, low tolerance around .08
-            new move.To(() => point(i, j, STAND, 0, STAND), { eps: STAND_TOLERANCE - 0.05 }),
-            new move.Steer(() => point(i, j, STAND, 0, STAND), new SequenceNode(
-                // mine toward x +1.8, y +5, z 0 (rel to origin) until no more cti
-                // mine toward x 0, y +5, z +1.8 (rel to origin) until no more cti
-                // mine toward x +1.15, y +4, z +1.15 (rel to origin) until no more cti
-                // (each only when a sample finds a log that way first)
-                ...AIMS.map(([x, y, z]) => mine_if_log(() => point(i, j, x, y, z))),
-            )),
+        // on b walk towards x +.2, z +.2, low tolerance around .08
+        sneak_at(() => point(i, j, STAND, 0, STAND), new SequenceNode(
+            // mine toward x +1.8, y +5, z 0 (rel to origin) until no more cti
+            // mine toward x 0, y +5, z +1.8 (rel to origin) until no more cti
+            // mine toward x +1.15, y +4, z +1.15 (rel to origin) until no more cti
+            // (each only when a sample finds a log that way first)
+            ...AIMS.map(([x, y, z]) => mine_if_log(() => point(i, j, x, y, z))),
         )),
-        // unshift (input.Hold lets go of it here)
+        // unshift
     )
 
     return new SequenceNode(
@@ -123,28 +101,23 @@ module.exports = function chop_dark_oak(axe, { trunk, log = item("dark_oak_log")
         new SequenceNode(new move.To(() => cell(0, 0)), corner(0, 0)),
 
         // next pillar up by 3 (from the middle of a, on logs: a stack is carried for sampling)
-        new SequenceNode(new move.To(() => state.origin),
-            new build.Pillar(PILLAR, log, { slot: pick.SAMPLE_SLOT }),
-        ),
+        new move.To(() => state.origin),
+        new build.Pillar(PILLAR, log, { slot: pick.SAMPLE_SLOT }),
 
         // hold shift
-        new SequenceNode(new input.Hold(SNEAK, new SequenceNode(
-            // move to the center of the tree (abcd)
-            new move.To(() => cell(0.5, 0.5).add(vec(0, PILLAR, 0)), { eps: STAND_TOLERANCE - 0.05 }),
-            new move.Steer(() => cell(0.5, 0.5).add(vec(0, PILLAR, 0)), new SequenceNode(
-                // next aim at the far corners of y +7 for efghijkl and chopall (hoe each cycle)
-                chop_all(() => SECOND_RING.map(([i, j]) => far_corner(i, j, 7)), "always"),
-                // next aim at y +6 corner ABCD's  (so not directly adjacent to abcd) and ChopAll (no hoe)
-                chop_all(() => RING_CORNERS.map(([i, j]) => at(i, j, 6)), "never"),
-                // next aim at y +7 abcd and ABCD's without the corners and ChopAll (one cycle, hoe start)
-                chop_all(() => [...TRUNK, ...RING_SIDES].map(([i, j]) => at(i, j, 7)), "once"),
-            )),
-        ))),
+        // move to the center of the tree (abcd)
+        sneak_at(() => at(0.5, 0.5, PILLAR), new SequenceNode(
+            // next aim at the far corners of y +7 for efghijkl and chopall (hoe each cycle)
+            chop_all(() => SECOND_RING.map(([i, j]) => far_corner(i, j, 7)), Infinity),
+            // next aim at y +6 corner ABCD's  (so not directly adjacent to abcd) and ChopAll (no hoe)
+            chop_all(() => RING_CORNERS.map(([i, j]) => at(i, j, 6)), 0),
+            // next aim at y +7 abcd and ABCD's without the corners and ChopAll (one cycle, hoe start)
+            chop_all(() => [...TRUNK, ...RING_SIDES].map(([i, j]) => at(i, j, 7)), 1),
+        )),
 
         // unshift, move back to center of a, remove pillar and done
-        new SequenceNode(new move.To(() => state.origin.add(vec(0, PILLAR, 0))),
-            new mining.Down(() => Math.floor(state.origin.y), { axe, at: () => state.origin }),
-        ),
+        new move.To(() => at(0, 0, PILLAR)),
+        new mining.Down(() => Math.floor(state.origin.y), { axe, at: () => state.origin }),
 
         // back in the middle of a, the move origin again: tree_basic replants from there
         new move.To(() => state.origin),
