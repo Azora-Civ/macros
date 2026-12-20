@@ -39,6 +39,12 @@ module.exports = function layered({ name, base, spacing, layers, layer, ...optio
             return index
         },
 
+        /** The layer nearest to the player's height (0 = bottom), wherever the player is. */
+        nearest_layer() {
+            const index = Math.round((vec.player().y - base.y) / spacing)
+            return Math.min(Math.max(index, 0), layers - 1)
+        },
+
         /** The work of layer `index`. */
         layer(index) {
             return layer(farm.start(index), index)

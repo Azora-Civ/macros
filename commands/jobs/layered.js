@@ -1,12 +1,37 @@
 /*
- * /bot layered <mask>   run several layers of a layered farm, from the one you stand on upwards:
- *                       x = farm this layer, o = skip it. Afterwards it rides back down.
+ * /bot layered <mask>   run several layers of the closest layered farm, from the layer at your
+ *                       height upwards: x = farm this layer, o = skip it (y/n too, x3 = xxx). Afterwards it rides back
+ *                       down. Nothing is checked: it trusts you to stand on the right lodestone.
  */
 const farms = require("../../farms/_index.js")
 
+/**
+ * A mask as x (farm) and o (skip) per layer: case ignored, y is x, n is o, anything else is o,
+ * and a number repeats the letter before it that many times in all (x3 is xxx).
+ */
+function parse_mask(text) {
+    let mask = ""
+    let last = "o"
+    for (const [, letter, count] of text.toLowerCase().matchAll(/(\D)|(\d+)/g)) {
+        if (letter !== undefined) {
+            last = letter === "x" || letter === "y" ? "x" : "o"
+            mask += last
+        } else {
+            mask = mask.slice(0, -1) + last.repeat(Number(count)) // the letter itself counts
+        }
+    }
+    return mask
+}
+
+/** The layered farm closest to `pos`, however far; null when there's none. */
+function closest_layered(pos) {
+    const layered = farms.list.filter(farm => "layers" in farm)
+    return layered.reduce((best, farm) => !best || farm.area.distance(pos) < best.area.distance(pos) ? farm : best, null)
+}
+
 module.exports = {
-    help: "Runs layers of the layered farm whose lodestone you stand on, from this layer up: "
-        + "a mask like xooxx (x = farm the layer, o = skip). Rides back down afterwards.",
+    help: "Runs layers of the closest layered farm, from the layer at your height up: "
+        + "a mask like xooxx or x2o3x (x/y = farm the layer, o/n = skip, a number repeats). Rides back down afterwards.",
 
     /** @param {(args?: (builder: CommandBuilder) => CommandBuilder) => void} with_args */
     register(with_args) {
@@ -14,14 +39,12 @@ module.exports = {
     },
 
     run(arg) {
-        const mask = String(arg("mask", "")).toLowerCase()
-        if (!/^[xo]+$/.test(mask)) throw new Error("the mask is x (farm) and o (skip) per layer, e.g. xooxx")
+        const mask = parse_mask(String(arg("mask", "")))
+        if (mask.length === 0) throw new Error("the mask is x (farm) and o (skip) per layer, e.g. xooxx or x2o3x")
 
-        const farm = farms.find(vec.player())
-        if (!farm || !("layers" in farm)) throw new Error("stand on the lodestone of a layered farm")
-        const first = farm.current_layer()
-        if (first + mask.length > farm.layers)
-            throw new Error(`${farm.name} has ${farm.layers - first} layers from here, the mask ${mask.length}`)
+        const farm = closest_layered(vec.player())
+        if (!farm) throw new Error("there are no layered farms")
+        const first = farm.nearest_layer()
 
         const todo = [...mask].map((c, i) => c === "x" ? first + i : null).filter(i => i !== null)
         // the layers are announced one by one, not the whole run
