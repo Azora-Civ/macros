@@ -18,10 +18,10 @@ module.exports = {
         return new SequenceNode(
             new move.Here(),
             new ActionNode(() => {
-                state.spot = move.origin().add(direction.to_vec(EAST))
+                state.spot = move.origin()
                 state.started = runner.time()
             }),
-            new mining.MoveMine(() => state.spot, { tool: axe }),
+            //new mining.MoveMine(() => state.spot, { tool: axe }),
             tasks.chop_dark_oak(axe, { trunk: [EAST, SOUTH] }),
             // how long the tree took, from walking into its first log until back in its corner
             new ActionNode(() => logger.info(`[debug] dark oak mined in ${logger.seconds_since(state.started)}`)),

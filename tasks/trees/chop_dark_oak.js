@@ -33,6 +33,8 @@ const UP = 5
 const TOP_LEVEL = 7
 /** How high the pillar goes. */
 const PILLAR = 3
+/** How far a far corner aim is moved towards the middle of the tree (along both), to stay in its column. */
+const FAR_CORNER_INSET = 0.1
 
 /*
  * Columns as (i, j): i along trunk[0], j along trunk[1], a at (0, 0). In the picture (b at 1, 0):
@@ -56,11 +58,25 @@ module.exports = function chop_dark_oak(axe, { trunk, log = item("dark_oak_log")
     const area = () => vec.box(cell(-2, -2), cell(3, 3).add(vec(0, TOP_LEVEL + 1, 0)))
     /** Mines along the ray to `target` until no more cti (mining.ChopRun). */
     const mine_toward = (target) => new mining.ChopRun(target, { axe, area })
+    /**
+     * Samples the ray to `target` first (pick.Sample): only when there's a log that way does it
+     * mine toward it. No log carried: nothing found, nothing mined.
+     */
+    const mine_if_log = (target) => new SelectorNode(
+        new InvertNode(mining.aimed(target, new pick.Sample(log))), // no log that way: done
+        mine_toward(target),
+    )
 
     /** The middle of column (i, j) (cells from a, fractions allowed), `y` above a's feet. */
     const at = (i, j, y) => cell(i, j).add(vec(0, y, 0))
-    /** The corner of column (i, j) farthest from the middle of the tree, `y` above a's feet. */
-    const far_corner = (i, j, y) => at(i + (i < 0.5 ? -0.5 : 0.5), j + (j < 0.5 ? -0.5 : 0.5), y)
+    /**
+     * The corner of column (i, j) farthest from the middle of the tree, `y` above a's feet; moved
+     * FAR_CORNER_INSET towards the middle along both, so the aim is inside that column, not on its edge.
+     */
+    const far_corner = (i, j, y) => {
+        const edge = 0.5 - FAR_CORNER_INSET
+        return at(i + (i < 0.5 ? -edge : edge), j + (j < 0.5 ? -edge : edge), y)
+    }
     /**
      * pick.ClearAll of `targets` (a function, worked out when it starts): sampled, each hit mined
      * until no more cti, again until none; the hoe along each ray by `hoe_mode` ("always": each
@@ -81,7 +97,8 @@ module.exports = function chop_dark_oak(axe, { trunk, log = item("dark_oak_log")
                 // mine toward x +1.8, y +5, z 0 (rel to origin) until no more cti
                 // mine toward x 0, y +5, z +1.8 (rel to origin) until no more cti
                 // mine toward x +1.15, y +4, z +1.15 (rel to origin) until no more cti
-                ...AIMS.map(([x, y, z]) => mine_toward(() => point(i, j, x, y, z))),
+                // (each only when a sample finds a log that way first)
+                ...AIMS.map(([x, y, z]) => mine_if_log(() => point(i, j, x, y, z))),
             )),
         )),
         // unshift (input.Hold lets go of it here)
