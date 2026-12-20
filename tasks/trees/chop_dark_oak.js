@@ -90,13 +90,11 @@ module.exports = function chop_dark_oak(axe, { trunk, log = item("dark_oak_log")
         }),
 
         // move mine to corner b
-        new SequenceNode(new mining.MoveMine(() => cell(1, 0), { tool: axe }), corner(1, 0)),
-
         // go round: d is beside b (c is across from it)
         // go to d do the same
-        new SequenceNode(new mining.MoveMine(() => cell(1, 1), { tool: axe }), corner(1, 1)),
         // go to c do the same
-        new SequenceNode(new mining.MoveMine(() => cell(0, 1), { tool: axe }), corner(0, 1)),
+        ...[[1, 0], [1, 1], [0, 1]].map(([i, j]) => new SequenceNode(new mining.MoveMine(() => cell(i, j), { tool: axe }), corner(i, j))),
+
         // go to a do the same
         new SequenceNode(new move.To(() => cell(0, 0)), corner(0, 0)),
 
