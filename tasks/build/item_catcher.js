@@ -1,0 +1,151 @@
+/**
+ * Builds an item catcher: a 9 wide floor `length` long that catches falling items, and a water
+ * stream along one side that washes them across the floor and over its edge, in `push`. Start
+ * standing on the floor's first block (placed by you): the corner on the edge the items leave from.
+ * The floor runs `length` blocks `along` from there and 9 blocks away from `push`.
+ *
+ *   tasks.build_item_catcher(NORTH, EAST, { length: 3, wood: "oak" })
+ *
+ * Across the floor, from the edge the items leave (0) to the far side (8): planks, with packed ice
+ * under the stream (7). A 2 high plank wall closes both ends. On 7, a trapdoor bed holds the water,
+ * between fence gate railings on 5 and 8. It shows the outline and pauses first: resume to build.
+ *
+ * Needs planks (or logs to craft them), trapdoors and fence gates of `wood`, packed ice, a water
+ * bucket, a bucket, an axe, and stone for /ctf.
+ *
+ * @param {number} along the way the floor runs from the start, `length` blocks
+ * @param {number} push the way the water pushes the items (at right angles to `along`)
+ * @param {{ length?: number, wood?: string }} [options]
+ */
+module.exports = function build_item_catcher(along, push, { length = 3, wood = "oak" } = {}) {
+    const plank = item(`${wood}_planks`)
+    const trapdoor = item(`${wood}_trapdoor`)
+    const fence_gate = item(`${wood}_fence_gate`)
+    const ice = item("packed_ice")
+    const water = item("water_bucket")
+    const bucket = item("bucket").exact()
+    const back = direction.back(along)
+    const across = direction.back(push) // the way the floor grows from the start
+    const ICE_ROW = 7
+    const state = { done: 0, total: 0 }
+    /** A step of the progress shown (the total is counted as the steps are made). */
+    const step_done = () => {
+        state.total++
+        return new ActionNode(() => { state.done++ })
+    }
+
+    const planks = (n) => new inventory.Craft(plank, { until: n, stack: true })
+
+    /** What it will build, from the start block: its bounding box, and an arrow the way the water pushes. */
+    function plan() {
+        const start = vec.player().floor().with({ y: vec.feet_y() })
+        // the block `a` along, `s` across and `y` up from the start (fractions give points within)
+        const cell = (a, s, y) => direction.cell(start, [along, across], a, s).add(vec(0, y, 0))
+        const box = vec.box(cell(0, 0, -1), cell(length - 1, 8, 1))
+        // through the middle of the length, from the stream to just past the edge
+        const middle = (s) => cell((length - 1) / 2, s, 0.5).add(vec(0.5, 0, 0.5))
+        return {
+            boxes: [{ box, color: 0xFFFF00 }],
+            arrows: [{ from: middle(7), to: middle(-1), color: 0x3F76E4 }],
+        }
+    }
+
+    function floor() {
+        const steps = []
+        for (let i = 0; i < 9; i++) {
+            const is_ice = i === ICE_ROW
+            const block = is_ice ? ice : plank
+            const slot = is_ice ? 3 : 0
+            if (!is_ice) steps.push(planks(length))
+            if (i !== 0) steps.push(new build.Bridge(across, 1, block, { slot }))
+            steps.push(new build.Bridge(i % 2 === 0 ? along : back, length - 1, block, { slot }))
+            steps.push(step_done())
+        }
+        return steps
+    }
+
+    function wall() {
+        return [
+            planks(18),
+            new build.Pillar(1, plank, { slot: 0 }),
+            new build.Bridge(push, 8, plank, { slot: 0 }),
+            new build.Pillar(1, plank, { slot: 0 }),
+            new build.Bridge(across, 8, plank, { slot: 0 }),
+            step_done(),
+        ]
+    }
+
+    function water_bed() {
+        return [
+            tasks.walk([push, 1], [back, 2]),
+            new build.Place(trapdoor, 1, () => build.at(along, 0, 0.9, 1.5)),
+            new build.StepUp(along),
+            new input.Hold(SNEAK, new build.Bridge(back, length - 3, trapdoor, { slot: 1, pitch: 78 })),
+            step_done(),
+            tasks.walk([across, 1], [back, 1]),
+            new wait.Ticks(10),
+        ]
+    }
+
+    function railing() {
+        const sign = direction.right(push) === back ? 1 : -1
+        const at = (right, up, forward) => () => build.at(push, right, up, forward)
+        // a fence gate on each side: placed sneaking, then used (opened) without
+        const gate = (forward) => [
+            new build.Place(fence_gate, 2, at(sign * 0.5, 0.5, forward), { sneak: true }),
+            new wait.Ticks(2),
+            new inventory.Holding(fence_gate, 2, new build.Use(at(sign * 0.5, 0.5, forward))),
+            new wait.Ticks(2),
+        ]
+
+        const steps = [tasks.walk([push, 1], [along, 1])]
+        const gates = length - 2
+        for (let i = 0; i < gates; i++) {
+            steps.push(...gate(2.05), ...gate(-1.05))
+            if (i === Math.floor(gates / 2)) steps.push(step_done())
+            steps.push(new input.Hold(SNEAK, new look.Towards(push, 0,
+                i !== gates - 1 ? new move.Dir(along, 1) : new build.StepUp(along))))
+        }
+        steps.push(step_done())
+        return steps
+    }
+
+    function place_water() {
+        const spot = () => build.at(across, 0, -1, 1)
+        const steps = [
+            new move.Dir(push, 1),
+            planks(length - 2),
+            new build.Bridge(back, length - 2, plank, { slot: 0 }),
+            step_done(),
+        ]
+        const pours = []
+        for (let i = 0; i < length - 2; i++) {
+            pours.push(new inventory.Holding(water, 4, new build.Use(spot)), new wait.Ticks(10))
+            // pick the water up again in between: only the ends stay sources
+            if (i !== 0 && i !== length - 3) pours.push(new inventory.Holding(bucket, 4, new build.Use(spot)))
+            pours.push(new look.Towards(across, 64, new move.Dir(along, 1)))
+        }
+        steps.push(new input.Hold(SNEAK, new SequenceNode(...pours)))
+        // break the planks it stood on to pour from
+        steps.push(new inventory.Holding(item.tools.axe, 0, new SequenceNode(
+            new look.Towards(back, 0, new move.Dir(back, 1)),
+            new NestNode(new look.Towards(back, 90), new input.Hold(ATTACK), new wait.Ticks(10)),
+            new NestNode(new look.Towards(back, 0), new input.Hold(ATTACK), new move.Dir(back, length - 3)),
+        )))
+        steps.push(step_done())
+        return steps
+    }
+
+    const guarded = [...floor(), ...wall(), ...water_bed(), ...wall(), ...railing()]
+    const pour = place_water() // goes down to pour: no fall guard
+    return new SequenceNode(
+        new move.Here(),
+        new ui.Confirm(plan, "§eThe item catcher goes in the yellow box, the water pushes items "
+            + "along the blue arrow.\n§ePress the key to build, hold it to cancel."),
+        new citadel.Fortify(),
+        new ReactiveSequenceNode(
+            new progress.Set(() => state.done, state.total, "Step"),
+            new SequenceNode(new help.NoFall(0.5, new SequenceNode(...guarded)), ...pour),
+        ),
+    )
+}
