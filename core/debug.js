@@ -1,5 +1,5 @@
 /*
- * A scratchpad for trying things out. With the "debug" setting on (/bot config debug true),
+ * A scratchpad for trying things out. With the "version" setting on debug (/bot config version debug),
  * pressing the script key where there's no farm runs this tree instead of saying so.
  * It runs like a farm: press again to pause, hold to stop.
  *

@@ -10,6 +10,7 @@
  *   type        - "boolean" | "int" | "number" | "string"
  *   default     - value used when the user has not set one (must match `type`)
  *   choices     - optional: the only values allowed (e.g. ["never", "always"])
+ *   choice_help - optional, with choices: what each choice does, shown by `/bot config <name>`
  *
  * Values the user sets are stored outside the bot folder, so they survive restarts and updates.
  * Changing a default here only affects users who never set that variable themselves.
@@ -23,10 +24,16 @@ module.exports = [
     //     default: 10,
     // },
     {
-        name: "debug",
-        description: "Turns on developer mode. HIGHLY DISRECOMMENDED.",
-        type: "boolean",
-        default: false,
+        name: "version",
+        description: "Which versions the bot updates to (on the next start of the bot).",
+        type: "string",
+        choices: ["release", "beta", "debug"],
+        choice_help: {
+            release: "the latest release: tested",
+            beta: "the latest beta: newer, with fixes and features sooner, but less tested",
+            debug: "beta, plus developer mode (debug messages and drawing; a dev checkout runs its own files). HIGHLY DISRECOMMENDED",
+        },
+        default: "release", // keep in step with chosen_version() in run.js
     },
     {
         name: "do_discord_pings",
@@ -41,16 +48,16 @@ module.exports = [
         default: true,
     },
     {
-        name: "beta_updates",
-        description: "Update to beta versions: newer, with fixes and features sooner, but less tested. Turn off to go back to the latest release (on the next start of the bot).",
-        type: "boolean",
-        default: false,
-    },
-    {
         name: "prevent_logout",
-        description: "Stay logged in when a script finishes or fails, so you don't have to queue again: never (always log out), when_queue (when /listq shows anyone queued for main, unless it's an emergency like low health), when_safe (unless it's an emergency) or always (sends a Discord alert instead).",
+        description: "Stay logged in when a script finishes or fails, so you don't have to queue again.",
         type: "string",
         choices: ["never", "when_queue", "when_safe", "always"],
+        choice_help: {
+            never: "always log out",
+            when_queue: "when /listq shows anyone queued for main, unless it's an emergency (like low health)",
+            when_safe: "unless it's an emergency",
+            always: "even in an emergency",
+        },
         default: "when_queue",
     },
     {

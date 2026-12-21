@@ -110,7 +110,7 @@ class DebugNode extends ActionNode {
     }
 
     run() {
-        if (config.get("debug")) {
+        if (config.debug()) {
             const resolved = resolve(this.arg)
             if (resolved instanceof vec.Vec) ui.mark_pos(resolved)
             else if (resolved instanceof vec.Box) ui.mark_area(resolved)

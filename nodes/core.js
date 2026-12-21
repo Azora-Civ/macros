@@ -72,7 +72,7 @@ function stack_of(e) {
  * the message and the stack trace to the clipboard, ready to paste.
  */
 function report_error(name, e) {
-    if (!globalThis.config?.get("debug")) return
+    if (!globalThis.config?.debug()) return
     const message = `${name} failed: ${e?.message ?? e}`
     const stack = stack_of(e)
     if (stack) Chat.log(`§7${stack}`)

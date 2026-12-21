@@ -27,6 +27,8 @@ module.exports = function update_run() {
         const target = Paths.get(String(context.getCtx().getFile())).toAbsolutePath().normalize()
         // Equal in a dev checkout: run.js is the repo's own file.
         if (target.equals(source) || !Files.exists(source) || !Files.exists(target)) return
+        // A dev checkout running an installed version (version not debug): never overwrite the repo's run.js.
+        if (Files.exists(target.resolveSibling("main.js"))) return
 
         const current = String(Files.readString(target))
         const latest = String(Files.readString(source))

@@ -6,11 +6,11 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 A Minecraft bot for the CivMC server, written as jsMacros scripts (GraalJS, not Node). It runs
 farms and other jobs in-game. There is no build, lint or test step locally: code is tested by the
-user in-game, so describe what to check and expect them to report back (with the `debug` setting
-on, node failures print stack traces).
+user in-game, so describe what to check and expect them to report back (with the `version` setting
+on `debug`, node failures print stack traces).
 
 Releases: pushing to `main` (a release) or `beta` (a prerelease, `v1.2.0-beta.1`; installed by
-users with the `beta_updates` setting on) runs `.github/workflows/release.yml`, which zips the runtime files,
+users with the `version` setting on `beta` or `debug`) runs `.github/workflows/release.yml`, which zips the runtime files,
 minifies every `.js` except `run.js` with terser (top-level names are NOT mangled, because scripts
 share globals), and fails on `node --check`. `run.js` is what users paste into jsMacros: it
 self-updates from the latest GitHub release (a dev checkout, where `main.js` sits next to it, runs
@@ -40,14 +40,14 @@ as-is) and starts `main.js`.
 
 - **Script key → service.** `main.js` (run by `run.js` on the key) measures press vs. 1 s hold.
   Hold: restart the service (force quit + reload code). Press: `Chat.say("/bot start")`; with
-  the `debug` config on and idle, restart first so edits apply. It registers/starts the jsMacros
+  `version` on `debug` and idle, restart first so edits apply. It registers/starts the jsMacros
   service `azora_bot` = `core/service.js` if needed. `main.js` and `run.js` stay in the root (old
   copies of `run.js` start `main.js` there); the rest of the bot's own files are in `core/`.
 - **Service** (`core/service.js`) owns the one runner. It has no loop: it registers the `/bot`
   commands and ends; a job runs on the thread of the command that started it. Status for other
   scripts goes through GlobalVars (`core/signals.js`: "idle" / "running X" / "paused X").
   `/bot start` runs the farm the player stands in or near (`farms/_index.js`), or `core/debug.js`
-  when the `debug` config is on and no farm is found.
+  when `version` is `debug` and no farm is found.
 - **GraalJS pitfall:** `core/service.js` runs as a script, so its top-level `const`s become globals
   for every module and shadow `globalThis` names (in TDZ until set). Never declare one named like
   a bot global (runner, service, the libraries).
@@ -88,4 +88,4 @@ as-is) and starts `main.js`.
   what each wood needs; `tree_basic` chops one tree (`chop_straight`, `chop_acacia`,
   `chop_dark_oak`), replants it and drops the wood.
 - **Config**: definitions in `core/config.js`, values in `config/jsMacros/azora_data/config.json`
-  via `lib/config.js`; set in-game with `/bot config`.
+  via `lib/config.js`; set in-game with `/bot config`. Developer mode is `config.debug()` (`version` = `debug`).

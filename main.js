@@ -6,7 +6,7 @@
  *   hold 1 second    restart the bot service (core/service.js): force quits whatever runs, and
  *                    reloads the bot's code
  *
- * With the "debug" setting on, a press while idle restarts the service first, so code edits apply.
+ * With the "version" setting on debug, a press while idle restarts the service first, so code edits apply.
  *
  * A hold fires at 1 s, there's no need to let go. The service is registered and started here if
  * it isn't yet.
@@ -79,7 +79,7 @@ if (is_hold()) {
     restart() // force quits whatever runs, and reloads the bot's code
 } else {
     // debugging: reload the bot's code on every start, so edits apply without holding first
-    if (signals.status() === "idle" && config.get("debug")) restart()
+    if (signals.status() === "idle" && config.debug()) restart()
 
     // the service sets its status once its commands are registered
     if (wait_until(() => signals.status() !== null, LOAD_MS)) Chat.say("/bot start")

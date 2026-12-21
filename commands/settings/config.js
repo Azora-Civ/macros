@@ -21,8 +21,10 @@ module.exports = {
             .suggest(JavaWrapper.methodToJava((ctx, suggestions) => {
                 try {
                     const def = config.definition(String(ctx.getArg("name")))
-                    if (def.type === "boolean") suggestions.suggest("true").suggest("false")
-                    else suggestions.suggest(String(def.default))
+                    const options = def.choices ?? (def.type === "boolean" ? [true, false] : [def.default])
+                    const typed = suggestions.getRemainingLowerCase()
+                    for (const option of options.map(String))
+                        if (option.toLowerCase().startsWith(typed)) suggestions.suggest(option)
                 } catch { /* unknown name: nothing to suggest */ }
             }))
 
@@ -48,8 +50,30 @@ module.exports = {
         }
         if (value !== null) config.set_from_text(String(name), String(value))
 
-        const def = config.definition(String(name))
-        Chat.log(`[config] ${def.name}: ${config.format(config.get(def.name))} `
-            + `(${def.choices ? def.choices.join(" / ") : def.type}, default ${config.format(def.default)}). ${def.description}`)
+        show(config.definition(String(name)), value !== null)
     },
+}
+
+/**
+ * One variable, a line each: its value, what it does, then its choices (the current one marked,
+ * with what each does) or its type and default.
+ */
+function show(def, changed) {
+    const value = config.get(def.name)
+    const is_default = value === def.default
+    Chat.log(`§6[config] §e${def.name}§7 ${changed ? "set to" : "is"} §f${config.format(value)}`
+        + (is_default ? " §8(default)" : ""))
+    if (def.description) Chat.log(`§7  ${def.description}`)
+    if (def.choices) {
+        for (const choice of def.choices) {
+            const current = choice === value
+            const help = def.choice_help?.[choice]
+            Chat.log(`${current ? "§a  ▶ " : "§7    "}${current ? "§a" : "§f"}${choice}`
+                + (help ? `§7: ${help}` : "")
+                + (choice === def.default ? " §8(default)" : ""))
+        }
+    } else {
+        Chat.log(`§8  ${def.type}, default ${config.format(def.default)}`)
+    }
+    if (!changed) Chat.log(`§8  Set with /bot config ${def.name} <value>`)
 }

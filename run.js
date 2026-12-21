@@ -3,8 +3,9 @@
  * Source: https://github.com/Azora-Civ/macros
  * Author(s): borito185
  *
- * This file updates itself to the latest version (with the beta_updates setting on: the latest
- * beta, newer and less tested). Settings are set in-game: see /bot help config.
+ * This file updates itself to the latest version (with the version setting on beta or debug:
+ * the latest beta, newer and less tested). On debug, a dev checkout (this file next to the
+ * bot's own files) runs as-is instead. Settings are set in-game: see /bot help config.
  */
 
 try {
@@ -16,15 +17,20 @@ try {
 start("main.js")
 
 
-/** A dev checkout (this file sits next to the bot's own files) runs as-is; otherwise run the installed release. */
+/** A dev checkout: this file sits next to the bot's own files. */
 function is_dev_checkout() {
     const self = context.getCtx().getFile().toPath()
     return ["main.js", "core/update_run.js"].every(f => self.resolveSibling(f).toFile().exists())
 }
 
+/** Run the local files as-is (version debug in a dev checkout); otherwise the installed release. */
+function uses_local() {
+    return is_dev_checkout() && chosen_version() === "debug"
+}
+
 function get_path() {
     const Paths = Java.type("java.nio.file.Paths");
-    return is_dev_checkout()
+    return uses_local()
         ? context.getCtx().getFile().toPath().toAbsolutePath().getParent().normalize()
         : Paths.get("config", "jsMacros", "cache", "azora").toAbsolutePath().normalize()
 }
@@ -99,15 +105,25 @@ function read_json(stream) {
     return JSON.parse(new java.util.Scanner(stream).useDelimiter("\\A").next())
 }
 
-/** Whether the user chose beta versions (the beta_updates setting; read directly, the bot isn't loaded yet). */
-function wants_beta() {
+/**
+ * The version setting: release, beta or debug (read directly, the bot isn't loaded yet).
+ * DEFAULT must match the default in core/config.js.
+ */
+function chosen_version() {
+    const DEFAULT = "release"
     const Paths = Java.type("java.nio.file.Paths");
     try {
         const text = read(Paths.get("config", "jsMacros", "azora_data", "config.json").toAbsolutePath())
-        return Boolean(text && JSON.parse(text).values?.beta_updates === true)
+        const version = text && JSON.parse(text).values?.version
+        return ["release", "beta", "debug"].includes(version) ? version : DEFAULT
     } catch (e) {
-        return false
+        return DEFAULT
     }
+}
+
+/** Whether the user chose beta versions (the version setting beta or debug). */
+function wants_beta() {
+    return chosen_version() !== "release"
 }
 
 /** "v1.3.0-beta.2" -> [1, 3, 0, 2]; a release (no -beta.N) sorts after its betas: [1, 3, 0, Infinity]. */
@@ -137,7 +153,7 @@ function pick_release(repo) {
 }
 
 function update_from_source(repo) {
-    if (is_dev_checkout()) return
+    if (uses_local()) return
 
     // Don't replace the files of a bot that is running from them (this press will pause or stop it).
     // Key must match RUNNING_KEY in core/signals.js.
