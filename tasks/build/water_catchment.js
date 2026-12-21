@@ -4,7 +4,7 @@
  * standing on the floor's first block (placed by you): the corner on the edge the items leave from.
  * The floor runs `length` blocks `along` from there and 9 blocks away from `push`.
  *
- *   tasks.build_water_catchment(NORTH, EAST, { length: 3, wood: "oak" })
+ *   tasks.build_water_catchment(NORTH, EAST, { length: 3 })
  *
  * Across the floor, from the edge the items leave (0) to the far side (8): planks, with packed ice
  * under the stream (7). A 2 high plank wall closes both ends. On 7, a trapdoor bed holds the water,
@@ -21,7 +21,10 @@
  * (what came before counts as done). Standing on a step it already did, or nowhere it knows, it
  * asks for help again; on the floor while the floor isn't done, it walks to the unfinished row.
  *
- * Needs planks (or logs to craft them), trapdoors and fence gates of `wood`, packed ice, two water
+ * Any wood does: planks and logs (stripped too, crafted into planks) of any kind, any trapdoors and
+ * fence gates, mixed as they come.
+ *
+ * Needs planks (or logs to craft them), trapdoors, fence gates, packed ice, two water
  * buckets (it fills them again at the end), an axe, and stone for /ctf.
  *
  * With `chest`, it restocks from the supply chest: at the start, and whenever a step (or a floor
@@ -31,14 +34,14 @@
  *
  * @param {number} along the way the floor runs from the start, `length` blocks
  * @param {number} push the way the water pushes the items (at right angles to `along`)
- * @param {{ length?: number, wood?: string, chest?: boolean }} [options]
+ * @param {{ length?: number, chest?: boolean }} [options]
  */
-module.exports = function build_water_catchment(along, push, { length = 3, wood = "oak", chest = true } = {}) {
-    // exact: "oak_planks" would also match dark oak
-    const plank = item(`${wood}_planks`).exact()
-    const log = item(`${wood}_log`).exact()
-    const trapdoor = item(`${wood}_trapdoor`).exact()
-    const fence_gate = item(`${wood}_fence_gate`).exact()
+module.exports = function build_water_catchment(along, push, { length = 3, chest = true } = {}) {
+    // any wood: planks of any kind, or logs (stripped too) crafted into them
+    const plank = item("_planks")
+    const log = item("_log")
+    const trapdoor = item("_trapdoor")
+    const fence_gate = item("_fence_gate")
     const ice = item("packed_ice").exact()
     const stone = item("stone").exact()
     const water = item("water_bucket")
@@ -64,10 +67,10 @@ module.exports = function build_water_catchment(along, push, { length = 3, wood 
     function requirements() {
         const all = needs_from(0, false)
         return [
-            [`${wood}_log (crafted into ${item.amount(all.planks)} planks)`, Math.ceil(all.planks / 4)],
+            [`logs of any wood (crafted into ${item.amount(all.planks)} planks; planks do too)`, Math.ceil(all.planks / 4)],
             ["packed_ice", all.ice],
-            [`${wood}_trapdoor`, all.trapdoors],
-            [`${wood}_fence_gate`, all.gates],
+            ["trapdoors", all.trapdoors],
+            ["fence_gates", all.gates],
             ["stone (for /ctf)", all.stone],
             ["water_bucket", all.water],
             ["axe", all.axe],
