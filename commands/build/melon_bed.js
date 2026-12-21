@@ -4,8 +4,9 @@
 const args = require("../_args.js")
 
 module.exports = {
-    help: "Builds a 4 wide dirt bed and plants seeds on both sides. Usage: /bot build melon_bed "
-        + "<long_dir> <short_dir> <length> [seed=melon_seeds] [hoe=diamond_hoe]. Needs dirt, the seeds and the hoe.",
+    help: "Builds a 4 wide dirt bed and plants seeds on both sides.",
+    usage: ["<long_dir> <short_dir> <length> [seed=melon_seeds] [hoe=diamond_hoe]"],
+    needs: "dirt, the seeds and the hoe",
 
     /** @param {(args?: (builder: CommandBuilder) => CommandBuilder) => void} with_args */
     register(with_args) {

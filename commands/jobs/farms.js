@@ -13,7 +13,8 @@ function closest_block(box, pos) {
 }
 
 module.exports = {
-    help: "Lists the closest farms. /bot farms <name> runs one, wherever you are.",
+    help: "Lists the closest farms, or runs one wherever you are.",
+    usage: [["", "lists the closest farms"], ["<name>", "runs that farm"]],
 
     /** @param {(args?: (builder: CommandBuilder) => CommandBuilder) => void} with_args */
     register(with_args) {

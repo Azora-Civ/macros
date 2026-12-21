@@ -65,8 +65,9 @@ function stops_work(mask) {
 }
 
 module.exports = {
-    help: "Runs the farms at elevator stops from here up: a mask like xooxx or x2o3x, one letter "
-        + "per stop (x/y = run the farm there, o/n = ride on, a number repeats). Rides back down afterwards.",
+    help: "Runs the farms at elevator stops from here up, then rides back down.",
+    usage: [["<mask>", "one letter per stop: x/y runs the farm there, o/n rides on; a number repeats "
+        + "the letter before it (xooxx, x2o3x)"]],
 
     /** @param {(args?: (builder: CommandBuilder) => CommandBuilder) => void} with_args */
     register(with_args) {

@@ -3,7 +3,9 @@
  * and add it to COMMANDS in _index.js with its name. See there for the details.
  */
 module.exports = {
-    help: "What the command does.",
+    help: "What the command does. The first sentence is its summary in /bot help.",
+    usage: [["", "what /bot template does"], ["<times>", "what giving <times> does"]], // optional
+    needs: "what to carry", // optional
 
     /** @param {(args?: (builder: CommandBuilder) => CommandBuilder) => void} with_args */
     register(with_args) {

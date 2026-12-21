@@ -9,9 +9,14 @@
  * e.g. /bot config tree do_mine false. Variables and categories are defined in core/config.js.
  */
 module.exports = {
-    help: "View and set persistent settings. /bot config lists them, /bot config <category> lists a category, "
-        + "/bot config [category] <name> shows one, /bot config [category] <name> <value> sets it, "
-        + "/bot config [category] reset confirm resets them.",
+    help: "Views and sets persistent settings.",
+    usage: [
+        ["", "lists them"],
+        ["<category>", "lists a category"],
+        ["[category] <name>", "shows one"],
+        ["[category] <name> <value>", "sets it"],
+        ["[category] reset confirm", "resets them"],
+    ],
 
     /** @param {(args?: (builder: CommandBuilder) => CommandBuilder) => void} with_args */
     register(with_args) {

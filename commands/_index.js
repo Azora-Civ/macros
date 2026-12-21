@@ -4,7 +4,11 @@
  * template.js to add one.
  *
  * A command module:
- *   help                  shown by /bot help <name>
+ *   help                  what it does, shown by /bot help <name>; its first sentence is shown
+ *                         in the list of commands (/bot help)
+ *   usage                 optional; the ways to call it, a line each: "<args>" or
+ *                         ["<args>", "what that does"] ("" for /bot <name> alone)
+ *   needs                 optional; what to carry, e.g. "dirt and glass panes"
  *   register(with_args)   optional; call with_args() for each way to call it:
  *                           with_args()                              /bot <name>
  *                           with_args(b => b.wordArg("farm"))         /bot <name> <farm>
@@ -42,6 +46,30 @@ const manager = Chat.getCommandManager()
 
 function load() {
     return Object.entries(COMMANDS).map(([name, file]) => ({ name, ...require(`./${file}.js`) }))
+}
+
+/** The first sentence of a command's help, for the list of commands. */
+function summary(cmd) {
+    const match = /^.*?[.!?](?=\s|$)/.exec(cmd.help)
+    return match ? match[0] : cmd.help
+}
+
+/** /bot help <name>: what it does, how to call it, what it needs; a line each. */
+function describe(cmd) {
+    Chat.log(`§6[bot] §e${cmd.name}§7: ${cmd.help}`)
+    for (const way of cmd.usage ?? []) {
+        const [args, what] = Array.isArray(way) ? way : [way, ""]
+        Chat.log(`§f  /${ROOT} ${cmd.name}${args ? " " + args : ""}` + (what ? `§7: ${what}` : ""))
+    }
+    if (cmd.needs) Chat.log(`§8  Needs ${cmd.needs}.`)
+}
+
+/** /bot help: how to use the bot, then the commands with what each does. */
+function overview(cmds) {
+    Chat.log("§6[bot] Azora bot§7: press the script key at a farm to run it, press again to pause, "
+        + "hold it for a second to stop.")
+    for (const cmd of cmds) Chat.log(`§e  ${cmd.name}§7: ${summary(cmd)}`)
+    Chat.log(`§8  More on one with /${ROOT} help <command>`)
 }
 
 function run(cmd, ctx) {
@@ -84,17 +112,12 @@ module.exports = {
             else with_args()
 
             at("help " + cmd.name)
-                .executes(JavaWrapper.methodToJava(() => Chat.log(`/${ROOT} ${cmd.name}: ${cmd.help}`)))
+                .executes(JavaWrapper.methodToJava(() => describe(cmd)))
                 .or(1)
         }
 
         at("help")
-            .executes(JavaWrapper.methodToJava(() => {
-                Chat.log("Azora bot. Press the script key at a farm to run it, press again to pause, "
-                    + "hold it for a second to stop.")
-                Chat.log(`Commands: ${cmds.map(cmd => cmd.name).join(", ")}. `
-                    + `Use /${ROOT} help <command> for details.`)
-            }))
+            .executes(JavaWrapper.methodToJava(() => overview(cmds)))
             .or(1)
 
         root.register()

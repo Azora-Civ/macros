@@ -3,8 +3,10 @@
  * /bot level_up <level>   up to that level
  */
 module.exports = {
-    help: "Uses emeralds to get to an XP level: the one given, or the one the held tool needs to be "
-        + "repaired (its repair cost + 2).",
+    help: "Uses emeralds to get to an XP level.",
+    usage: [["", "the level the held tool needs to be repaired (its repair cost + 2)"],
+        ["<level>", "that level (1-30)"]],
+    needs: "emeralds",
 
     /** @param {(args?: (builder: CommandBuilder) => CommandBuilder) => void} with_args */
     register(with_args) {
