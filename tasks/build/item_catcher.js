@@ -8,16 +8,20 @@
  *
  * Across the floor, from the edge the items leave (0) to the far side (8): planks, with packed ice
  * under the stream (7). A 2 high plank wall closes both ends. On 7, a trapdoor bed holds the water,
- * between fence gate railings on 5 and 8. It shows the outline and pauses first: resume to build.
+ * between fence gate railings on 5 and 8.
+ *
+ * First it prints what it needs to chat, shows the outline (and, with `chest`, the spot for a
+ * supply chest: one block back from the start, against `along`, at foot height) and pauses:
+ * resume to build.
  *
  * Needs planks (or logs to craft them), trapdoors and fence gates of `wood`, packed ice, a water
  * bucket, a bucket, an axe, and stone for /ctf.
  *
  * @param {number} along the way the floor runs from the start, `length` blocks
  * @param {number} push the way the water pushes the items (at right angles to `along`)
- * @param {{ length?: number, wood?: string }} [options]
+ * @param {{ length?: number, wood?: string, chest?: boolean }} [options]
  */
-module.exports = function build_item_catcher(along, push, { length = 3, wood = "oak" } = {}) {
+module.exports = function build_item_catcher(along, push, { length = 3, wood = "oak", chest = true } = {}) {
     const plank = item(`${wood}_planks`)
     const trapdoor = item(`${wood}_trapdoor`)
     const fence_gate = item(`${wood}_fence_gate`)
@@ -36,7 +40,29 @@ module.exports = function build_item_catcher(along, push, { length = 3, wood = "
 
     const planks = (n) => new inventory.Craft(plank, { until: n, stack: true })
 
-    /** What it will build, from the start block: its bounding box, and an arrow the way the water pushes. */
+    /** What it places, as [description, count]. */
+    function requirements() {
+        const planks_needed = 9 * length + 34 // the floor (with the start block), the walls, the walkway to pour from
+        const placed = planks_needed - 1 + length + 3 * (length - 2) // all but the start block, reinforced
+        return [
+            [`${wood}_log (crafted into ${item.amount(planks_needed)} planks)`, Math.ceil(planks_needed / 4)],
+            ["packed_ice", length],
+            [`${wood}_trapdoor`, length - 2],
+            [`${wood}_fence_gate`, 2 * (length - 2)],
+            ["stone (for /ctf)", placed],
+            ["water_bucket", 1],
+            ["bucket", 1],
+            ["axe", 1],
+        ]
+    }
+
+    function print_requirements() {
+        const name = (id) => id[0].toUpperCase() + id.slice(1).replace(/_/g, " ")
+        logger.info("§6Build Requirements:")
+        for (const [id, count] of requirements()) logger.info(`§e${name(id)}: §f${item.amount(count)}`)
+    }
+
+    /** What it will build, from the start block: its bounding box, the chest, and an arrow the way the water pushes. */
     function plan() {
         const start = vec.player().floor().with({ y: vec.feet_y() })
         // the block `a` along, `s` across and `y` up from the start (fractions give points within)
@@ -44,8 +70,10 @@ module.exports = function build_item_catcher(along, push, { length = 3, wood = "
         const box = vec.box(cell(0, 0, -1), cell(length - 1, 8, 1))
         // through the middle of the length, from the stream to just past the edge
         const middle = (s) => cell((length - 1) / 2, s, 0.5).add(vec(0.5, 0, 0.5))
+        const boxes = [{ box, color: 0xFFFF00 }]
+        if (chest) boxes.push({ box: vec.box(cell(-1, 0, 0)), color: 0x00FF00 })
         return {
-            boxes: [{ box, color: 0xFFFF00 }],
+            boxes,
             arrows: [{ from: middle(7), to: middle(-1), color: 0x3F76E4 }],
         }
     }
@@ -140,8 +168,10 @@ module.exports = function build_item_catcher(along, push, { length = 3, wood = "
     const pour = place_water() // goes down to pour: no fall guard
     return new SequenceNode(
         new move.Here(),
+        new ActionNode(print_requirements),
         new ui.Confirm(plan, "§eThe item catcher goes in the yellow box, the water pushes items "
-            + "along the blue arrow.\n§ePress the key to build, hold it to cancel."),
+            + `along the blue arrow.${chest ? " The supply chest goes in the green box." : ""}`
+            + "\n§ePress the key to build, hold it to cancel."),
         new citadel.Fortify(),
         new ReactiveSequenceNode(
             new progress.Set(() => state.done, state.total, "Step"),
