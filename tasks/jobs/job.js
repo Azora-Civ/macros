@@ -15,14 +15,14 @@
  *   - when done: puts the items back in the slots they were in at the start (inventory.KeepLayout),
  *     then logs out (config prevent_logout may keep it logged in: see world.Leave)
  *
- *   tasks.job("Oak farm", tree, { min_health: 12 })
+ *   tasks.job("Oak farm", tree, { min_health: 16 })
  *
  * @param {string} name shown in chat, on the HUD and in the announcements
  * @param {BaseNode} body the work
  * @param {{ announce?: boolean, logout?: boolean, min_health?: number, stuck_ms?: number, server?: string, keep_layout?: boolean, bypass?: boolean | null }} [options]
  *   announce: say started / finished (default true); logout: log out when done or asking for
  *   help (default true; config prevent_logout may still keep it logged in); min_health: ask for help
- *   below this health (default 10 of 20); stuck_ms: ask for help after this long without
+ *   below this health (default 14 of 20); stuck_ms: ask for help after this long without
  *   progress (default 5 min); server: what to stay joined to (default: the current one); keep_layout: restore the inventory layout when done (default true);
  *   bypass: /ctb before the work (default false: off; true: on, for a job that breaks reinforced
  *   blocks; null: leave it as it is)
@@ -30,7 +30,7 @@
 module.exports = function job(name, body, {
     announce = true,
     logout = true,
-    min_health = 10,
+    min_health = 14,
     stuck_ms = 5 * 60_000,
     server = world.current_world(),
     keep_layout = true,
