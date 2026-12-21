@@ -135,9 +135,9 @@ module.exports = function build_water_catchment(along, push, { length = 3, wood 
                 steps.push(new ActionNode(() => { state.rows = i + 1 }))
                 if (i % 2 === 1) steps.push(new ActionNode(restock)) // ends at the near end, on the start's line
             }
-            // sneaking the whole time, also while walking and crafting at the edge; only a restock
-            // lets go, to the chest and back (sneaking, the click would place the held block on it)
-            return [new DecoratorNode(() => { if (!restocking) input.want(SNEAK) }, new SequenceNode(...steps))]
+            // on the floor it only sneaks while bridging (Bridge does that itself): walking to a
+            // row, crafting and restocking go unsneaked
+            return steps
         },
         /** Per row, as for each step's needs (below). */
         row_needs: (i) => i === ICE_ROW ? { ice: length } : { planks: i === 0 ? last : length }, // row 0: the start block is there
@@ -391,9 +391,6 @@ module.exports = function build_water_catchment(along, push, { length = 3, wood 
         yield* run_node(new inventory.Take(others(sum), { partial: true }))
     }
 
-    /** While true, the floor lets go of sneak (see floor). */
-    let restocking = false
-
     /**
      * The chest seen from the start's line: its top, at the side away from the floor. From the
      * near wall's top, 2 up, a look at the chest's middle would hit the wall under its feet.
@@ -414,19 +411,15 @@ module.exports = function build_water_catchment(along, push, { length = 3, wood 
         if (shortfall(sum).length === 0) return
 
         const walk_to = (s) => new look.Forward(new move.To(center(0, s, p.y)))
-        restocking = true
-        try {
-            if ((yield* run_node(walk_to(0))) === Status.FAILURE) throw new Error("Couldn't walk to the supply chest")
+        if ((yield* run_node(walk_to(0))) === Status.FAILURE) throw new Error("Couldn't walk to the supply chest")
 
-            const opened = yield* run_node(new look.At(chest_point, new menu.Using(menu.CHESTS, new ActionNode(() => take(sum)))))
-            const short = shortfall(sum)
-            if (opened === Status.FAILURE) logger.info(`§eCouldn't open the supply chest; going on without: ${short.join(", ")}`)
-            else if (short.length > 0) logger.info(`§eThe supply chest is short of: ${short.join(", ")}; going on anyway`)
+        // not sneaking: sneaking, the click would place the held block on the chest
+        const opened = yield* run_node(new look.At(chest_point, new menu.Using(menu.CHESTS, new ActionNode(() => take(sum)))))
+        const short = shortfall(sum)
+        if (opened === Status.FAILURE) logger.info(`§eCouldn't open the supply chest; going on without: ${short.join(", ")}`)
+        else if (short.length > 0) logger.info(`§eThe supply chest is short of: ${short.join(", ")}; going on anyway`)
 
-            if ((yield* run_node(walk_to(p.s))) === Status.FAILURE) throw new Error("Couldn't walk back from the supply chest")
-        } finally {
-            restocking = false
-        }
+        if ((yield* run_node(walk_to(p.s))) === Status.FAILURE) throw new Error("Couldn't walk back from the supply chest")
     }
 
     // ---- Deciding what to do from where the player is ----
