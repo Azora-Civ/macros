@@ -41,6 +41,7 @@ module.exports = function build_item_catcher(along, push, { length = 3, wood = "
     const ICE_ROW = 7
     const REFILL_TICKS = 20 // between filling the buckets at the end
     const BREAK_DOWN_TICKS = 60 // at most, to break the walkway plank under it and land on the floor
+    const CENTER_EPS = 0.05 // how near the middle of the plank to stand when mining down (the player is 0.6 wide)
 
     /**
      * What it thinks it has done: `step` indexes `parts` (below); within a step, the floor rows,
@@ -296,12 +297,18 @@ module.exports = function build_item_catcher(along, push, { length = 3, wood = "
                     steps.push(new look.Towards(back, 0, new move.Dir(back, 1)))
                     from = last - 1
                 }
-                // mine down until it's on the floor: going on after a fixed time could leave it
-                // walking on top when the plank didn't break in time
-                steps.push(new NestNode(new look.Towards(back, 90), new input.Hold(ATTACK), new ActionNode(function* down() {
-                    if (!(yield* wait.until(() => vec.feet_y() <= state.start.y, BREAK_DOWN_TICKS)))
-                        throw new Error("Couldn't break the walkway plank under it")
-                })))
+                // sneaking, to the middle of the plank and kept there: standing partly over the
+                // next block, it would stay up on that one when this one breaks. Then mine down
+                // until it's on the floor: going on after a fixed time could leave it walking on
+                // top when the plank didn't break in time
+                const middle = center(from, 6, 2)
+                steps.push(new input.Hold(SNEAK, new SequenceNode(
+                    new move.To(middle, { eps: CENTER_EPS }),
+                    new NestNode(new look.Towards(back, 90), new move.Steer(middle, null, { eps: CENTER_EPS }), new input.Hold(ATTACK), new ActionNode(function* down() {
+                        if (!(yield* wait.until(() => vec.feet_y() <= state.start.y, BREAK_DOWN_TICKS)))
+                            throw new Error("Couldn't break the walkway plank under it")
+                    })),
+                )))
             }
             steps.push(new NestNode(new look.Towards(back, 0), new input.Hold(ATTACK), new move.Dir(back, from - 1)))
             return [new inventory.Holding(item.tools.axe, 0, new SequenceNode(...steps))]
