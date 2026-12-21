@@ -140,14 +140,14 @@ module.exports = function tree_farm(start, { wood, axe = item.tools.axe, logs = 
                 goal: () => state.completed_tree >= local_state.target_id,
             }, new SequenceNode(
                 // into the tree's first cell on the way (a 2x2 has several: the one it comes to).
-                // The bottom is mined even when the top isn't (tree_do_mine off): it would block
+                // The bottom is mined even when the top isn't (tree do_mine off): it would block
                 // the way and the planting
                 new DynamicNode(() => {
                     local_state.entry = entry_cell(local_state.target)
                     kind.enter(local_state.target, local_state.entry)
                     return new NestNode(
                         new look.At(() => local_state.entry.add(vec(0, 1, 0))),
-                        new inventory.Holding(config.get("tree_do_mine") ? tree_axe : axe, 0),
+                        new inventory.Holding(config.get("tree.do_mine") ? tree_axe : axe, 0),
                         new input.Hold(ATTACK),
                         new move.To(() => local_state.entry),
                     )
@@ -271,8 +271,8 @@ module.exports = function tree_farm(start, { wood, axe = item.tools.axe, logs = 
     // (by the settings: no saplings when not planting; when not mining the top, an axe use or
     // two per tree for the bottom, and no hoe)
     node.needs = () => {
-        const mine = config.get("tree_do_mine")
-        const planting = config.get("tree_do_plant")
+        const mine = config.get("tree.do_mine")
+        const planting = config.get("tree.do_plant")
         const { saplings, hoe_uses } = kind.per_tree
         return item.list(
             ...(planting ? [kind.sapling.times(node.remaining() * saplings)] : []),

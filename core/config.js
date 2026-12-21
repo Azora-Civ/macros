@@ -1,16 +1,22 @@
 /*
  * Config variable definitions.
  *
- * Each entry is settable in-game with `/bot config <name> <value>` and readable from
- * the bot with `config.get("<name>")`.
+ * Each entry is a variable or a category of them. A variable is settable in-game with
+ * `/bot config <category...> <name> <value>` and readable from the bot with
+ * `config.get("<category>.<name>")` (e.g. config.get("tree.do_mine")).
  *
- * Fields:
+ * A category: { name, description, entries: [...] } (entries may hold categories too).
+ * `/bot config <category>` lists the values of the variables directly in it.
+ *
+ * Variable fields:
  *   name        - identifier, lowercase letters / digits / underscores (e.g. "home_group")
  *   description - shown by `/bot help config <name>`
  *   type        - "boolean" | "int" | "number" | "string"
  *   default     - value used when the user has not set one (must match `type`)
  *   choices     - optional: the only values allowed (e.g. ["never", "always"])
  *   choice_help - optional, with choices: what each choice does, shown by `/bot config <name>`
+ *   old_name    - optional: the full name it was stored under before a rename, so the user's
+ *                 value carries over (moved to the new name when next set)
  *
  * Values the user sets are stored outside the bot folder, so they survive restarts and updates.
  * Changing a default here only affects users who never set that variable themselves.
@@ -67,21 +73,30 @@ module.exports = [
         default: "AzoraFarms",
     },
     {
-        name: "tree_do_mine",
-        description: "Tree farms: mine the grown trees. Turn off to only plant saplings.",
-        type: "boolean",
-        default: true,
-    },
-    {
-        name: "tree_do_plant",
-        description: "Tree farms: plant saplings after mining. Turn off to only mine.",
-        type: "boolean",
-        default: true,
-    },
-    {
-        name: "tree_sweep_leaves",
-        description: "Basic tree farms: after mining a tree's top, sweep a hoe round to break the leaves above (only when a hoe is carried).",
-        type: "boolean",
-        default: false,
+        name: "tree",
+        description: "Tree farms.",
+        entries: [
+            {
+                name: "do_mine",
+                old_name: "tree_do_mine",
+                description: "Mine the grown trees. Turn off to only plant saplings.",
+                type: "boolean",
+                default: true,
+            },
+            {
+                name: "do_plant",
+                old_name: "tree_do_plant",
+                description: "Plant saplings after mining. Turn off to only mine.",
+                type: "boolean",
+                default: true,
+            },
+            {
+                name: "sweep_leaves",
+                old_name: "tree_sweep_leaves",
+                description: "Basic tree farms: after mining a tree's top, sweep a hoe round to break the leaves above (only when a hoe is carried).",
+                type: "boolean",
+                default: false,
+            },
+        ],
     },
 ]

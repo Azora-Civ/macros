@@ -10,7 +10,7 @@ const SWEEP_PITCHES = [-25, -70]
  * feet and head are gone already, mined walking in), or with none up to tasks.tree_basic.HEIGHT.
  * A hit higher than that isn't this tree's: it stops there.
  *
- * With the setting tree_sweep_leaves on and a hoe carried, it then sweeps the leaves above: the
+ * With the setting tree sweep_leaves on and a hoe carried, it then sweeps the leaves above: the
  * hoe held, attack held, the camera turning round at a few upward pitches (mining.Sweep).
  *
  * The default `chop` of tasks.tree_basic. Fails when there's no axe.
@@ -39,7 +39,7 @@ module.exports = function chop_straight(axe, { hoe = item.tools.hoe, logs = null
         new ActionNode(() => { state.position = move.origin() }),
         new move.Steer(() => state.position, trunk),
         new SelectorNode(
-            new ConditionNode(() => !config.get("tree_sweep_leaves") || inventory.count(hoe) === 0),
+            new ConditionNode(() => !config.get("tree.sweep_leaves") || inventory.count(hoe) === 0),
             new mining.Sweep(hoe, { origin: () => state.position, pitches: SWEEP_PITCHES }),
         ),
     )

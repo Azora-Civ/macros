@@ -6,7 +6,7 @@
  * The default chop is straight up (tasks.chop_straight). The other chops sample with pick-block,
  * which only knows logs that are in the inventory, so when it drops the logs it keeps a stack of them.
  *
- * The settings tree_do_mine and tree_do_plant (/bot config) turn the top and the replanting off.
+ * The settings tree do_mine and tree do_plant (/bot config) turn the top and the replanting off.
  * The bottom of the tree is mined anyway, by whoever walks into it (see tasks.tree_farm).
  */
 
@@ -33,7 +33,7 @@ function only_if(name, node) {
  *   to throw in instead (e.g. NORTHWEST), whatever center is; chop: how to chop the tree, for
  *   trees that aren't a straight trunk (e.g. tasks.chop_acacia), by default straight up
  *   (tasks.chop_straight); plant: how to replant (e.g. tasks.plant_square for a 2x2), by default one sapling
- *   below; hoe: what the default chop sweeps the leaves with (setting tree_sweep_leaves;
+ *   below; hoe: what the default chop sweeps the leaves with (setting tree sweep_leaves;
  *   default any hoe); logs: how many logs the default chop expects above the head, where it stops (default no limit); area: where the bot may go while at it, given the tree's spot (default
  *   its column; a chop that steps into the rest of a 2x2 needs that too). drop may be a
  *   function, resolved each time the node starts.
@@ -67,10 +67,10 @@ function tree_basic(axe, sapling, { log = null, drop = null, center = null, drop
         new move.StayIn(() => state.box,
             new SequenceNode(
                 // mine top
-                only_if("tree_do_mine", chop ?? tasks.chop_straight(axe, { hoe, logs })),
+                only_if("tree.do_mine", chop ?? tasks.chop_straight(axe, { hoe, logs })),
 
                 // replant
-                only_if("tree_do_plant", plant ?? new NestNode(
+                only_if("tree.do_plant", plant ?? new NestNode(
                     new move.Steer(() => state.position),
                     new inventory.Holding(sapling, 1),
                     new look.Towards(direction.of_player, 90),
