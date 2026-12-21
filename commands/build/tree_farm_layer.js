@@ -10,8 +10,9 @@ module.exports = {
     usage: [["<row_dir> <col_dir> [rows=5] [cols=5] [row_offset=5] [col_offset=5] [big=false] [chest=true]",
         "as in the farm's tasks.tree_farm: rows follow each other <row_offset> apart <row_dir>, the trees "
         + "of a row <col_offset> apart <col_dir>; big=true for 2x2 trees; chest: a supply chest one block "
-        + "back from the start, restocked from at the start of a row"]],
-    needs: "dirt and glass panes",
+        + "back from the start, restocked from at the start of a row; short of panes, it crafts glass from "
+        + "the chest at a crafting table beside it, if there is one"]],
+    needs: "dirt and glass panes (or glass, with the crafting table)",
 
     /** @param {(args?: (builder: CommandBuilder) => CommandBuilder) => void} with_args */
     register(with_args) {

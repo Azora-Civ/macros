@@ -28,9 +28,12 @@
  *
  * With `chest`, at the start of each row it checks it carries what the row takes; if not, it walks
  * back over the walkways to the chest, takes as many rows' worth as fit in its inventory, and
- * walks back. What the chest doesn't have either, it names in chat, and it goes on anyway.
+ * walks back. Short of panes, it takes glass from the chest instead (6 make 16 panes) and crafts
+ * them at a crafting table beside the chest, if there is one: one block back from the start, and
+ * one against `row_dir` (away from the layer). What it still doesn't have, it names in chat, and it
+ * goes on anyway.
  *
- * Needs dirt, glass panes and stone for /ctf.
+ * Needs dirt, glass panes (or glass, with the crafting table) and stone for /ctf.
  *
  * @param {number} row_dir the way rows follow each other
  * @param {number} col_dir the way the trees of the first row follow each other (and the first tree is from the start)
@@ -42,6 +45,10 @@ module.exports = function build_tree_farm_layer(row_dir, col_dir, {
     const dirt = item("dirt").exact()
     const pane = item("glass_pane")
     const stone = item("stone").exact()
+    const glass = item("glass").exact()
+    const plain_pane = item("glass_pane").exact() // the one glass crafts into
+    const PANES_PER_CRAFT = 16 // from 6 glass
+    const GLASS_PER_CRAFT = 6
     const size = big ? 2 : 1 // of a tree's dirt, each way
     const DIRT_SLOT = 0
     const PANE_SLOT = 1
@@ -274,7 +281,8 @@ module.exports = function build_tree_farm_layer(row_dir, col_dir, {
         const width = cols * col_offset + size
         const depth = (rows - 1) * row_offset + size
         logger.info(`§6Build Requirements §7(${rows} x ${cols} trees, ${width} x ${depth} blocks)§6:`)
-        logger.info(`§eGlass panes: §f${item.amount(all.panes)}`)
+        logger.info(`§eGlass panes: §f${item.amount(all.panes)}`
+            + (chest ? ` §7(or glass in the chest: ${GLASS_PER_CRAFT} make ${PANES_PER_CRAFT} at the crafting table)` : ""))
         logger.info(`§eDirt: §f${item.amount(all.dirt)}`)
         logger.info(`§eStone (for /ctf): §f${item.amount(all.panes + all.dirt)}`)
         const slots = stacks(all)
@@ -290,7 +298,10 @@ module.exports = function build_tree_farm_layer(row_dir, col_dir, {
             const corner = plus(plus(c, ALONG, size - 1), ACROSS, size - 1)
             boxes.push({ box: vec.box(block(c, -1), block(corner, -1)), color: 0x8B5A2B })
         }
-        if (chest) boxes.push({ box: vec.box(block({ a: -1, s: 0 })), color: 0x00FF00 })
+        if (chest) {
+            boxes.push({ box: vec.box(block(CHEST)), color: 0x00FF00 })
+            boxes.push({ box: vec.box(block(TABLE)), color: 0xFF8800 })
+        }
         return { boxes }
     }
 
@@ -301,7 +312,7 @@ module.exports = function build_tree_farm_layer(row_dir, col_dir, {
         const inv = inventory.open()
         return inventory.slots("main", "hotbar").filter(slot => {
             const stack = inv.getSlot(slot)
-            return stack.isEmpty() || [pane, dirt, stone].some(wanted => wanted.matches(stack))
+            return stack.isEmpty() || [pane, dirt, stone, glass].some(wanted => wanted.matches(stack))
         }).length
     }
 
@@ -318,7 +329,17 @@ module.exports = function build_tree_farm_layer(row_dir, col_dir, {
     }
 
     /** The chest's middle, from the start. */
-    const chest_point = () => center({ a: -1, s: 0 }, 0.5)
+    const CHEST = { a: -1, s: 0 }
+    const chest_point = () => center(CHEST, 0.5)
+    /** The crafting table: beside the chest, away from the layer. */
+    const TABLE = { a: -1, s: -1 }
+    const table_point = () => center(TABLE, 0.5)
+
+    /** The glass to carry for the panes `load` (items) is still short of, counting the glass carried. */
+    function glass_for(load) {
+        const short = inventory.missing(load).find(entry => entry.item === pane)?.amount ?? 0
+        return inventory.count(glass) + Math.ceil(short / PANES_PER_CRAFT) * GLASS_PER_CRAFT
+    }
 
     /**
      * When it's about to start a row, standing where that row's first leg starts, and doesn't
@@ -338,11 +359,24 @@ module.exports = function build_tree_farm_layer(row_dir, col_dir, {
 
         // not sneaking: sneaking, the click would place the held block on the chest
         const load = items(load_from(step.row))
-        const opened = yield* run_node(new look.At(chest_point, new menu.Using(menu.CHESTS,
-            new inventory.Take(load, { partial: true }))))
+        // what it has of the load, then glass for the panes the chest didn't have (taking less
+        // room than those panes would: the load fits)
+        const opened = yield* run_node(new look.At(chest_point, new menu.Using(menu.CHESTS, new SequenceNode(
+            new inventory.Take(load, { partial: true }),
+            new DynamicNode(() => new inventory.Take(glass.times(glass_for(load)), { partial: true })),
+        ))))
+
+        // the glass into panes: all of it (what was taken, and any carried already)
+        let crafted = null
+        if (inventory.missing(load).some(entry => entry.item === pane) && inventory.count(glass) >= GLASS_PER_CRAFT) {
+            crafted = yield* run_node(new look.At(table_point, new menu.Using("Crafting Table",
+                new inventory.Craft(plain_pane, { stack: true, all: true }))))
+            if (crafted === Status.FAILURE) logger.info("§eCouldn't craft glass into panes at the crafting table beside the chest")
+        }
+
         const short = inventory.missing(row)
         if (opened === Status.FAILURE) logger.info(`§eCouldn't open the supply chest; going on without: ${short.join(", ")}`)
-        else if (short.length > 0) logger.info(`§eThe supply chest is short of: ${short.join(", ")}; going on anyway`)
+        else if (short.length > 0) logger.info(`§eThe supply chest is short of: ${short.join(", ")}${crafted === null ? "" : " (glass included)"}; going on anyway`)
 
         if ((yield* run_node(new SequenceNode(...way.back))) === Status.FAILURE) throw new Error("Couldn't walk back from the supply chest")
     }
@@ -404,7 +438,7 @@ module.exports = function build_tree_farm_layer(row_dir, col_dir, {
         new ActionNode(() => { state.start = vec.player().floor().with({ y: vec.feet_y() }) }),
         new ActionNode(print_requirements),
         new ui.Confirm(plan, "§eThe tree farm layer goes in the yellow box, the dirt in the brown ones."
-            + `${chest ? " The supply chest goes in the green box." : ""}`
+            + `${chest ? " The supply chest goes in the green box, a crafting table (for glass into panes) may go in the orange one." : ""}`
             + "\n§ePress the key to build, hold it to cancel."),
         tasks.job("Tree farm layer", work, { announce: false }),
     )
