@@ -15,12 +15,16 @@ module.exports = function xp_up(level, { slot = 0 } = {}) {
     const bottle = item("experience_bottle")
     const state = {}
 
-    /** Holds `what` and right-clicks once, looking down; then waits (up to `ticks`) for XP to change. */
+    /**
+     * Holds `what` and right-clicks once, looking down; then waits (up to `ticks`) for XP to change.
+     * Selected once, not with Holding: the click may use up the last one, which Holding would take
+     * for running out (and fail) before the next step crafts more.
+     */
     function use(what, ticks) {
         return new SequenceNode(
             new ActionNode(() => { state.xp = total_xp() }),
+            new inventory.MoveTo(what, slot, { select: true }),
             new NestNode(
-                new inventory.Holding(what, slot),
                 new look.Towards(direction.of_player, 90),
                 new input.Hold(USE),
                 new wait.Ticks(2),
