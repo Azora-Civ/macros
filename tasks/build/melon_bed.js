@@ -12,15 +12,18 @@
  * supply chest: one block back from the start, against `long_dir`, at foot height) and pauses:
  * resume to build.
  *
- * It builds in steps (the strips one by one, then the far stems planted walking along strip 2,
- * then the near ones walking back along strip 1) and keeps track of what it has done. It runs as
+ * It builds in steps: the strips one by one, then four passes along the bed that each work one
+ * outer strip while walking the middle strip beside it, looking sideways down at it (PASS_PITCH)
+ * and pressing use every other tick: tilling the far strip (walking strip 2) and the near one
+ * (back along strip 1), then seeding the near strip and the far one the same way. It keeps
+ * track of what it has done. It runs as
  * a job: when something fails it asks for help, and after you resume it decides from where the
  * player stands what to do: the step it expected, or a later one (what came before counts as
  * done). Bridging places a block only where it stops at an edge, so going over a part already
- * built places nothing; planting a block again does nothing (a hoe on farmland, seeds on a stem).
+ * built places nothing; working a block again does nothing (a hoe on farmland, seeds on a stem).
  *
- * With `chest`, it restocks from the supply chest: at the start, and at the end of every second
- * strip (on the start's line, `a` 0). It takes what it needs until the next such point; what the
+ * With `chest`, it restocks from the supply chest: at the start, at the end of every second
+ * strip, and before seeding (each on the start's line, `a` 0). It takes what it needs until the next such point; what the
  * chest doesn't have either, it names in chat, and it goes on anyway.
  *
  * Needs dirt, planks of any wood (or logs to craft them), the seeds, a hoe, and stone for /ctf.
@@ -43,15 +46,19 @@ module.exports = function build_melon_bed(long_dir, short_dir, { length = 20, se
     const DIRT_SLOT = 1
     const SEED_SLOT = 2
     const PLANK_SLOT = 3
-    /** How far below the top of a bed block it clicks to till and seed: under farmland's top (15/16 high), and still on that block. */
-    const CLICK_DOWN = 0.1
+    /**
+     * The pitch of a pass, looking sideways from the middle of a strip: from eye height (1.62) it
+     * hits the floor about 0.75 out, a quarter into the strip beside it.
+     */
+    const PASS_PITCH = 65
+    /** Ticks it keeps using at the end of a pass, standing on the last block. */
+    const END_TICKS = 4
 
     /**
-     * What it thinks it has done: `step` indexes `parts` (below); the strips done, and the blocks
-     * planted (the far stems 0..last, then the near ones). `start`: the start block (feet height),
-     * set before the confirmation.
+     * What it thinks it has done: `step` indexes `parts` (below), and the strips done. `start`:
+     * the start block (feet height), set before the confirmation.
      */
-    const state = { start: null, step: 0, rows: 0, planted: 0 }
+    const state = { start: null, step: 0, rows: 0 }
 
     const is_wood = (strip) => strip === 1 || strip === 2
     const planks = (n) => new inventory.Craft(plank, { until: n, stack: true })
@@ -103,61 +110,62 @@ module.exports = function build_melon_bed(long_dir, short_dir, { length = 20, se
         strip_needs: (i) => is_wood(i) ? { planks: length } : { dirt: i === 0 ? last : length },
     }
 
-    /** Tills block (a, s) and seeds it, then counts planted block `k` done. */
-    function plant(a, s, k) {
-        const spot = () => center(a, s, -CLICK_DOWN)
-        return [
-            new inventory.Holding(hoe, HOE_SLOT, new build.Use(spot)),
-            new inventory.Holding(seeds, SEED_SLOT, new build.Use(spot)),
-            new ActionNode(() => { state.planted = Math.max(state.planted, k + 1) }),
-        ]
-    }
-
     /**
-     * Plants strip `planted` walking along strip `walk` in `dir`, from `first_a` to the other end.
-     * Planted block `k0 + i` is the i-th of the walk. Sneaking throughout: farmland on one side,
-     * maybe nothing past the end.
+     * A pass: walks strip `walk` in `dir` from end to end, holding `tool` (hotbar `slot`), looking
+     * sideways at the strip beside it in `side` at PASS_PITCH and pressing use every other tick;
+     * at the end it keeps using for END_TICKS. It fits on `walk`, carrying on from where it stands
+     * (the blocks behind count as done), and where the step before ends (`from_before`): from
+     * there it starts at the beginning.
      */
-    function planting(name, walk, planted, dir, first_a, k0, extra_fits) {
-        const step_of = (a) => Math.abs(a - first_a) // how far into the walk `a` is
-        const dir_sign = dir === long_dir ? 1 : -1
+    function pass(name, walk, side, dir, tool, slot, needs, from_before) {
+        const first_a = dir === long_dir ? 0 : last
+        const end_a = last - first_a
         return {
             name,
-            needs: { seeds: length, hoe: 1 },
-            fits: (p) => (on_bed(p) && p.s === walk) || extra_fits(p),
+            needs,
+            fits: (p) => (on_bed(p) && p.s === walk) || (p.y === 0 && p.a === from_before.a && p.s === from_before.s),
             rest(p) {
-                // standing ahead: the ones before were done; behind what's done: on from there
-                const done = Math.min(Math.max(state.planted - k0, 0), length - 1)
-                const at = p.s === walk ? step_of(p.a) : 0
-                const from = Math.max(at, done)
-                const steps = [new move.To(center(first_a + dir_sign * from, walk, 0))]
-                for (let i = from; i < length; i++) {
-                    if (i !== from) steps.push(new move.Dir(dir, 1))
-                    steps.push(...plant(first_a + dir_sign * i, planted, k0 + i))
-                }
-                return [new input.Hold(SNEAK, new SequenceNode(...steps))]
+                const from_a = p.s === walk ? p.a : first_a
+                return [new inventory.Holding(tool, slot, new SequenceNode(
+                    new move.To(center(from_a, walk, 0)),
+                    new look.Towards(side, PASS_PITCH, new SequenceNode(
+                        new wait.Ticks(look.AIM_TICKS + 1), // turned before the first use
+                        new input.Keys({ [USE]: input.ALTERNATE }, new SequenceNode(
+                            new move.To(center(end_a, walk, 0)),
+                            new wait.Ticks(END_TICKS),
+                        )),
+                    )),
+                ))]
             },
         }
     }
 
-    /** In the order they're built: the bed, then the far stems (ends at the far end), then the near ones (ends by the chest). */
+    const far = short_dir
+    const near = direction.back(short_dir)
+    const seed_needs = { seeds: length }
+    /**
+     * In the order they're built: the bed (ends at a 0 on strip 3), tilling the far strip (ends at
+     * the far end) and the near one (ends at a 0, by the chest), seeding the near strip (ends at
+     * the far end) and the far one (ends by the chest).
+     */
     const parts = [
         strips,
-        planting("the far stems", 2, 3, long_dir, 0, 0, (p) => p.y === 0 && p.a === 0 && p.s === 3), // the bed's end
-        planting("the near stems", 1, 0, back, last, length, (p) => p.y === 0 && p.a === last && p.s === 2), // the far stems' end
+        pass("tilling the far strip", 2, far, long_dir, hoe, HOE_SLOT, { hoe: 1 }, { a: 0, s: 3 }),
+        pass("tilling the near strip", 1, near, back, hoe, HOE_SLOT, { hoe: 1 }, { a: last, s: 2 }),
+        pass("seeding the near strip", 1, near, long_dir, seeds, SEED_SLOT, seed_needs, { a: 0, s: 1 }), // on its strip already
+        pass("seeding the far strip", 2, far, back, seeds, SEED_SLOT, seed_needs, { a: last, s: 1 }),
     ]
 
     // ---- What it needs, and restocking from the supply chest ----
 
     /**
-     * The work in order: the strips, then the planting steps. Each: what it uses (planks counted
-     * as planks, logs crafted into 4) and whether it ends on the start's line (near), where it can
+     * The work in order: the strips, then the passes. Each: what it uses (planks counted as
+     * planks, logs crafted into 4) and whether it ends on the start's line (near), where it can
      * reach the chest.
      */
     const units = [
         ...Array.from({ length: 4 }, (_, i) => ({ needs: strips.strip_needs(i), near: i % 2 === 1 })),
-        parts[1],
-        { ...parts[2], near: true },
+        ...parts.slice(1).map((part, i) => ({ needs: part.needs, near: i % 2 === 1 })),
     ]
     /** The unit it's on. */
     const unit = () => state.step === 0 ? state.rows : 4 + state.step - 1
@@ -284,9 +292,9 @@ module.exports = function build_melon_bed(long_dir, short_dir, { length = 20, se
         new DynamicNode(() => chosen),
     ))
 
-    // progress: each strip, then each block planted
-    const total = 4 + 2 * length
-    const done = () => state.step === 0 ? state.rows : 4 + state.planted
+    // progress: each strip, then each pass
+    const total = 4 + parts.length - 1
+    const done = () => state.step === 0 ? state.rows : 4 + state.step - 1
 
     const below_bed = () => {
         const player = Player.getPlayer()
