@@ -32,8 +32,8 @@ const SPARE_AXE_USES = 3
  * @param {any} start where the layer starts, below the first tree of row 0
  * @param {{ wood: string, axe?: any, logs?: number, rows: number, row_offset: number, row_dir: number, cols: number, col_offset: number, col_dir: number, chop?: (() => BaseNode) | null, plant?: (() => BaseNode) | null, trunk?: [number, number] | null }} options
  *   wood: the kind of tree, e.g. "oak" (see woods.js: acacia and dark_oak chop their own way);
- *   axe: what to chop with (default item.tools.axe); logs: about how many logs a tree has (for
- *   what a harvest needs); rows, cols: how many, `*_offset` blocks apart, rows following each other
+ *   axe: what to chop with (default item.tools.axe); logs: how many logs a tree has above the
+ *   head, standing in it (where the straight chop stops; also what a harvest needs); rows, cols: how many, `*_offset` blocks apart, rows following each other
  *   in row_dir, the trees of a row in col_dir; chop, plant: functions building the nodes that
  *   chop and replant one tree, instead of the wood's own (see tasks.tree_basic); trunk: for
  *   dark_oak, the two directions from a tree's spot to the rest of its 2x2

@@ -29,13 +29,13 @@ const STAND_EPS = 0.03
 const AIMS = [[1.8, 5, 0], [0, 5, 1.8], [1.39, 4, 1.39]]
 /** A block mined along a ray (MineTimed) must break within these shares of one log's time. */
 const MIN_LOG_SHARE = 0.75
-const MAX_LOG_SHARE = 1.25
+const MAX_LOG_SHARE = 1.5
 /** How high straight up aims. */
 const UP = 5
-/** The highest level a log can be at (a tree at most 8 tall: levels 0-7). */
-const TOP_LEVEL = 7
 /** How high the pillar goes. */
 const PILLAR = 3
+/** How long it punches the ground before pillaring (a sapling there breaks in one hit). */
+const PUNCH_TICKS = 2
 /** How far out from a column's middle a far corner aim is (along both): 0.1 inside its edge. */
 const FAR_CORNER = 0.4
 
@@ -60,15 +60,12 @@ module.exports = function chop_dark_oak(axe, { trunk, log = item("dark_oak_log")
     /** In column (i, j): `x`, `y`, `z` from its middle, x and z outwards from the tree. */
     const point = (i, j, x, y, z) => at(i + outward(i) * x, j + outward(j) * z, y)
     const far_corner = (i, j, y) => point(i, j, FAR_CORNER, y, FAR_CORNER)
-    /** Where this tree's logs may be: a /cti hit outside it isn't this tree. */
-    const area = () => vec.box(cell(-2, -2), at(3, 3, TOP_LEVEL + 1))
 
     const log_ticks = () => mining.block_ticks(mining.hardness.LOG)
     const mine_toward = (target) => new mining.MineTimed(target, {
         tool: axe,
         min: () => MIN_LOG_SHARE * log_ticks(),
         max: () => MAX_LOG_SHARE * log_ticks(),
-        area,
     })
     const mine_if_log = (target) => new pick.IfFound(target, log, mine_toward(target))
     const chop_all = (targets, hoe_rounds) => new pick.ClearAll(targets, { block: log, tool: axe, ticks: mining.chop_ticks, hoe, hoe_rounds })
@@ -109,6 +106,9 @@ module.exports = function chop_dark_oak(axe, { trunk, log = item("dark_oak_log")
 
         // next pillar up by 3 (from the middle of a, on logs: a stack is carried for sampling)
         new move.To(() => state.origin),
+        // punch the ground first: a sapling there (it isn't replaceable) would block the pillar.
+        // A sapling breaks at once and costs no durability; the ground takes far longer than this
+        new move.Steer(() => state.origin, mining.settled(() => state.origin, new input.Hold(ATTACK, new wait.Ticks(PUNCH_TICKS)))),
         new build.Pillar(PILLAR, log, { slot: pick.SAMPLE_SLOT }),
 
         // hold shift

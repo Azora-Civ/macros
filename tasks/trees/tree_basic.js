@@ -34,7 +34,7 @@ function only_if(name, node) {
  *   trees that aren't a straight trunk (e.g. tasks.chop_acacia), by default straight up
  *   (tasks.chop_straight); plant: how to replant (e.g. tasks.plant_square for a 2x2), by default one sapling
  *   below; hoe: what the default chop sweeps the leaves with (setting tree_sweep_leaves;
- *   default any hoe); logs: how tall the default chop's trunk is (default no limit); area: where the bot may go while at it, given the tree's spot (default
+ *   default any hoe); logs: how many logs the default chop expects above the head, where it stops (default no limit); area: where the bot may go while at it, given the tree's spot (default
  *   its column; a chop that steps into the rest of a 2x2 needs that too). drop may be a
  *   function, resolved each time the node starts.
  */
