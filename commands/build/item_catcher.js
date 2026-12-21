@@ -9,7 +9,7 @@ module.exports = {
         + "/bot build item_catcher <along> <push> [length=3] [wood=oak] [chest=true]: the floor runs <length> "
         + "blocks <along>, the water pushes items <push>; chest: a supply chest one block back from the "
         + "start. Prints what it needs, shows the outline and pauses first. Needs planks, trapdoors "
-        + "and fence gates of the wood, packed ice, a water bucket, a bucket and an axe.",
+        + "and fence gates of the wood, packed ice, two water buckets and an axe.",
 
     /** @param {(args?: (builder: CommandBuilder) => CommandBuilder) => void} with_args */
     register(with_args) {

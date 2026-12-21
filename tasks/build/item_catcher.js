@@ -14,8 +14,8 @@
  * supply chest: one block back from the start, against `along`, at foot height) and pauses:
  * resume to build.
  *
- * Needs planks (or logs to craft them), trapdoors and fence gates of `wood`, packed ice, a water
- * bucket, a bucket, an axe, and stone for /ctf.
+ * Needs planks (or logs to craft them), trapdoors and fence gates of `wood`, packed ice, two water
+ * buckets (it fills them again at the end), an axe, and stone for /ctf.
  *
  * @param {number} along the way the floor runs from the start, `length` blocks
  * @param {number} push the way the water pushes the items (at right angles to `along`)
@@ -31,6 +31,7 @@ module.exports = function build_item_catcher(along, push, { length = 3, wood = "
     const back = direction.back(along)
     const across = direction.back(push) // the way the floor grows from the start
     const ICE_ROW = 7
+    const REFILL_TICKS = 20 // between filling the buckets at the end
     const state = { done: 0, total: 0 }
     /** A step of the progress shown (the total is counted as the steps are made). */
     const step_done = () => {
@@ -50,8 +51,7 @@ module.exports = function build_item_catcher(along, push, { length = 3, wood = "
             [`${wood}_trapdoor`, length - 2],
             [`${wood}_fence_gate`, 2 * (length - 2)],
             ["stone (for /ctf)", placed],
-            ["water_bucket", 1],
-            ["bucket", 1],
+            ["water_bucket", 2],
             ["axe", 1],
         ]
     }
@@ -89,7 +89,8 @@ module.exports = function build_item_catcher(along, push, { length = 3, wood = "
             steps.push(new build.Bridge(i % 2 === 0 ? along : back, length - 1, block, { slot }))
             steps.push(step_done())
         }
-        return steps
+        // sneaking the whole time, also while crafting planks between bridges at the edge
+        return [new input.Hold(SNEAK, new SequenceNode(...steps))]
     }
 
     function wall() {
@@ -146,11 +147,28 @@ module.exports = function build_item_catcher(along, push, { length = 3, wood = "
             new build.Bridge(back, length - 2, plank, { slot: 0 }),
             step_done(),
         ]
+        // select once, then use once: a Holding would put the next water bucket in the hand as
+        // soon as this one is used, and the use, still held, would pour that one too
+        const use_once = (held) => [new inventory.MoveTo(held, 4, { select: true }), new build.Use(spot)]
+        /**
+         * Fill every empty bucket, REFILL_TICKS apart, from the water before the last one poured:
+         * one block back, then back to the last one.
+         */
+        function* refill() {
+            const empty = inventory.count(bucket)
+            if ((yield* run_node(new look.Towards(across, 64, new move.Dir(back, 1)))) === Status.FAILURE) return Status.FAILURE
+            for (let i = 0; i < empty; i++) {
+                yield* wait.ticks(REFILL_TICKS)
+                if ((yield* run_node(new SequenceNode(...use_once(bucket)))) === Status.FAILURE) return Status.FAILURE
+            }
+            return yield* run_node(new look.Towards(across, 64, new move.Dir(along, 1)))
+        }
         const pours = []
         for (let i = 0; i < length - 2; i++) {
-            pours.push(new inventory.Holding(water, 4, new build.Use(spot)), new wait.Ticks(10))
-            // pick the water up again in between: only the ends stay sources
-            if (i !== 0 && i !== length - 3) pours.push(new inventory.Holding(bucket, 4, new build.Use(spot)))
+            pours.push(...use_once(water), new wait.Ticks(10))
+            // pick the water up again in between: only the ends stay sources; after the last one,
+            // fill the buckets again (from the one before it: none with only one)
+            if (i !== 0) pours.push(...(i === length - 3 ? [new ActionNode(refill)] : use_once(bucket)))
             pours.push(new look.Towards(across, 64, new move.Dir(along, 1)))
         }
         steps.push(new input.Hold(SNEAK, new SequenceNode(...pours)))
