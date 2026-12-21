@@ -40,9 +40,10 @@ module.exports = function build_item_catcher(along, push, { length = 3, wood = "
     const last = length - 1 // the far end, along
     const ICE_ROW = 7
     const REFILL_TICKS = 20 // between filling the buckets at the end
+    const BREAK_DOWN_TICKS = 60 // at most, to break the walkway plank under it and land on the floor
 
     /**
-     * What it thinks it has done: `step` indexes `steps` (below); within a step, the floor rows,
+     * What it thinks it has done: `step` indexes `parts` (below); within a step, the floor rows,
      * fence gates and pours done, and whether the walkway to pour from is there. `start`: the
      * start block (feet height), set before the confirmation.
      */
@@ -295,7 +296,12 @@ module.exports = function build_item_catcher(along, push, { length = 3, wood = "
                     steps.push(new look.Towards(back, 0, new move.Dir(back, 1)))
                     from = last - 1
                 }
-                steps.push(new NestNode(new look.Towards(back, 90), new input.Hold(ATTACK), new wait.Ticks(10)))
+                // mine down until it's on the floor: going on after a fixed time could leave it
+                // walking on top when the plank didn't break in time
+                steps.push(new NestNode(new look.Towards(back, 90), new input.Hold(ATTACK), new ActionNode(function* down() {
+                    if (!(yield* wait.until(() => vec.feet_y() <= state.start.y, BREAK_DOWN_TICKS)))
+                        throw new Error("Couldn't break the walkway plank under it")
+                })))
             }
             steps.push(new NestNode(new look.Towards(back, 0), new input.Hold(ATTACK), new move.Dir(back, from - 1)))
             return [new inventory.Holding(item.tools.axe, 0, new SequenceNode(...steps))]
