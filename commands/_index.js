@@ -1,6 +1,6 @@
 /*
  * The /bot commands. Each entry in COMMANDS is one command: its name (words separated by spaces,
- * "build tree_farm" is /bot build tree_farm) and its file, in a folder by what it does. Copy
+ * "build tree_farm_layer" is /bot build tree_farm_layer) and its file, in a folder by what it does. Copy
  * template.js to add one.
  *
  * A command module:
@@ -35,7 +35,7 @@ const COMMANDS = {
     "level_up": "tools/level_up",
     "enchant": "tools/enchant",
     // building farms
-    "build tree_farm": "build/tree_farm",
+    "build tree_farm_layer": "build/tree_farm_layer",
     "build melon_bed": "build/melon_bed",
     "build water_catchment": "build/water_catchment",
     // NameLayer groups

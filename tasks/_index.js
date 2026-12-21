@@ -22,7 +22,7 @@ const withdraw = require("./storage/withdraw")
 const xp_up = require("./tools/xp_up")
 const enchant_all = require("./tools/enchant_all")
 // building farms
-const build_tree_farm = require("./build/tree_farm")
+const build_tree_farm_layer = require("./build/tree_farm_layer")
 const build_melon_bed = require("./build/melon_bed")
 const build_water_catchment = require("./build/water_catchment")
 // trees
@@ -42,7 +42,7 @@ globalThis.tasks = {
     xp_up,
     enchant_all,
     walk,
-    build_tree_farm,
+    build_tree_farm_layer,
     build_melon_bed,
     build_water_catchment,
     tree_farm,
