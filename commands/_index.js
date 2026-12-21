@@ -33,7 +33,7 @@ const COMMANDS = {
     // building farms
     "build tree_farm": "build/tree_farm",
     "build melon_bed": "build/melon_bed",
-    "build item_catcher": "build/item_catcher",
+    "build water_catchment": "build/water_catchment",
     // NameLayer groups
     "membership_check": "groups/membership_check",
 }

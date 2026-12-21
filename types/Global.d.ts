@@ -44,7 +44,7 @@ declare const tasks: {
     walk: typeof import("../tasks/jobs/walk")
     build_tree_farm: typeof import("../tasks/build/tree_farm")
     build_melon_bed: typeof import("../tasks/build/melon_bed")
-    build_item_catcher: typeof import("../tasks/build/item_catcher")
+    build_water_catchment: typeof import("../tasks/build/water_catchment")
 }
 
 // core/runner.js

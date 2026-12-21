@@ -24,7 +24,7 @@ const enchant_all = require("./tools/enchant_all")
 // building farms
 const build_tree_farm = require("./build/tree_farm")
 const build_melon_bed = require("./build/melon_bed")
-const build_item_catcher = require("./build/item_catcher")
+const build_water_catchment = require("./build/water_catchment")
 // trees
 const tree_farm = require("./trees/tree_farm")
 const tree_basic = require("./trees/tree_basic")
@@ -44,7 +44,7 @@ globalThis.tasks = {
     walk,
     build_tree_farm,
     build_melon_bed,
-    build_item_catcher,
+    build_water_catchment,
     tree_farm,
     tree_basic,
     chop_straight,
