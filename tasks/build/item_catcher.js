@@ -14,6 +14,13 @@
  * supply chest: one block back from the start, against `along`, at foot height) and pauses:
  * resume to build.
  *
+ * It builds in steps (the floor row by row, the far wall, the trapdoor bed, the near wall, the
+ * railing, the water, breaking the walkway it poured from) and keeps track of what it has done.
+ * It runs as a job: when something fails it asks for help, and after you resume it decides from
+ * where the player stands what to do (see `parts` below): the step it expected, or a later one
+ * (what came before counts as done). Standing on a step it already did, or nowhere it knows, it
+ * asks for help again; on the floor while the floor isn't done, it walks to the unfinished row.
+ *
  * Needs planks (or logs to craft them), trapdoors and fence gates of `wood`, packed ice, two water
  * buckets (it fills them again at the end), an axe, and stone for /ctf.
  *
@@ -30,14 +37,16 @@ module.exports = function build_item_catcher(along, push, { length = 3, wood = "
     const bucket = item("bucket").exact()
     const back = direction.back(along)
     const across = direction.back(push) // the way the floor grows from the start
+    const last = length - 1 // the far end, along
     const ICE_ROW = 7
     const REFILL_TICKS = 20 // between filling the buckets at the end
-    const state = { done: 0, total: 0 }
-    /** A step of the progress shown (the total is counted as the steps are made). */
-    const step_done = () => {
-        state.total++
-        return new ActionNode(() => { state.done++ })
-    }
+
+    /**
+     * What it thinks it has done: `step` indexes `steps` (below); within a step, the floor rows,
+     * fence gates and pours done, and whether the walkway to pour from is there. `start`: the
+     * start block (feet height), set before the confirmation.
+     */
+    const state = { start: null, step: 0, rows: 0, gates: 0, walkway: false, pours: 0 }
 
     const planks = (n) => new inventory.Craft(plank, { until: n, stack: true })
 
@@ -62,14 +71,26 @@ module.exports = function build_item_catcher(along, push, { length = 3, wood = "
         for (const [id, count] of requirements()) logger.info(`§e${name(id)}: §f${item.amount(count)}`)
     }
 
-    /** What it will build, from the start block: its bounding box, the chest, and an arrow the way the water pushes. */
+    /** The block `a` along, `s` across and `y` up from the start (fractions give points within). */
+    const cell = (a, s, y) => direction.cell(state.start, [along, across], a, s).add(vec(0, y, 0))
+    /** The middle of that block's floor: where to stand on it. */
+    const center = (a, s, y) => cell(a, s, y).add(vec(0.5, 0, 0.5))
+
+    /** Where the player is: { a, s, y } as for cell; y 0 on the floor, 1 on a trapdoor or the walls' first layer, 2 on top. */
+    function where() {
+        const rel = vec.player().floor().sub(state.start)
+        return {
+            a: rel.dot(direction.to_vec(along)),
+            s: rel.dot(direction.to_vec(across)),
+            y: vec.feet_y() - state.start.y,
+        }
+    }
+
+    /** What it will build: its bounding box, the chest, and an arrow the way the water pushes. */
     function plan() {
-        const start = vec.player().floor().with({ y: vec.feet_y() })
-        // the block `a` along, `s` across and `y` up from the start (fractions give points within)
-        const cell = (a, s, y) => direction.cell(start, [along, across], a, s).add(vec(0, y, 0))
-        const box = vec.box(cell(0, 0, -1), cell(length - 1, 8, 1))
+        const box = vec.box(cell(0, 0, -1), cell(last, 8, 1))
         // through the middle of the length, from the stream to just past the edge
-        const middle = (s) => cell((length - 1) / 2, s, 0.5).add(vec(0.5, 0, 0.5))
+        const middle = (s) => center(last / 2, s, 0.5)
         const boxes = [{ box, color: 0xFFFF00 }]
         if (chest) boxes.push({ box: vec.box(cell(-1, 0, 0)), color: 0x00FF00 })
         return {
@@ -78,122 +99,272 @@ module.exports = function build_item_catcher(along, push, { length = 3, wood = "
         }
     }
 
-    function floor() {
-        const steps = []
-        for (let i = 0; i < 9; i++) {
-            const is_ice = i === ICE_ROW
-            const block = is_ice ? ice : plank
-            const slot = is_ice ? 3 : 0
-            if (!is_ice) steps.push(planks(length))
-            if (i !== 0) steps.push(new build.Bridge(across, 1, block, { slot }))
-            steps.push(new build.Bridge(i % 2 === 0 ? along : back, length - 1, block, { slot }))
-            steps.push(step_done())
-        }
-        // sneaking the whole time, also while crafting planks between bridges at the edge
-        return [new input.Hold(SNEAK, new SequenceNode(...steps))]
-    }
+    // ---- The steps. Each: where it can carry on from (fits), and the nodes doing the rest of it from there (rest). ----
 
-    function wall() {
-        return [
-            planks(18),
-            new build.Pillar(1, plank, { slot: 0 }),
-            new build.Bridge(push, 8, plank, { slot: 0 }),
-            new build.Pillar(1, plank, { slot: 0 }),
-            new build.Bridge(across, 8, plank, { slot: 0 }),
-            step_done(),
-        ]
-    }
+    const on_floor = (p) => p.a >= 0 && p.a <= last && p.s >= 0 && p.s <= 8
+    const on_stream = (p) => p.a >= 1 && p.a <= last - 1 // between the walls
 
-    function water_bed() {
-        return [
-            tasks.walk([push, 1], [back, 2]),
-            new build.Place(trapdoor, 1, () => build.at(along, 0, 0.9, 1.5)),
-            new build.StepUp(along),
-            new input.Hold(SNEAK, new build.Bridge(back, length - 3, trapdoor, { slot: 1, pitch: 78 })),
-            step_done(),
-            tasks.walk([across, 1], [back, 1]),
-            new wait.Ticks(10),
-        ]
-    }
-
-    function railing() {
-        const sign = direction.right(push) === back ? 1 : -1
-        const at = (right, up, forward) => () => build.at(push, right, up, forward)
-        // a fence gate on each side: placed sneaking, then used (opened) without
-        const gate = (forward) => [
-            new build.Place(fence_gate, 2, at(sign * 0.5, 0.5, forward), { sneak: true }),
-            new wait.Ticks(2),
-            new inventory.Holding(fence_gate, 2, new build.Use(at(sign * 0.5, 0.5, forward))),
-            new wait.Ticks(2),
-        ]
-
-        const steps = [tasks.walk([push, 1], [along, 1])]
-        const gates = length - 2
-        for (let i = 0; i < gates; i++) {
-            steps.push(...gate(2.05), ...gate(-1.05))
-            if (i === Math.floor(gates / 2)) steps.push(step_done())
-            steps.push(new input.Hold(SNEAK, new look.Towards(push, 0,
-                i !== gates - 1 ? new move.Dir(along, 1) : new build.StepUp(along))))
-        }
-        steps.push(step_done())
-        return steps
-    }
-
-    function place_water() {
-        const spot = () => build.at(across, 0, -1, 1)
-        const steps = [
-            new move.Dir(push, 1),
-            planks(length - 2),
-            new build.Bridge(back, length - 2, plank, { slot: 0 }),
-            step_done(),
-        ]
-        // select once, then use once: a Holding would put the next water bucket in the hand as
-        // soon as this one is used, and the use, still held, would pour that one too
-        const use_once = (held) => [new inventory.MoveTo(held, 4, { select: true }), new build.Use(spot)]
-        /**
-         * Fill every empty bucket, REFILL_TICKS apart, from the water before the last one poured:
-         * one block back, then back to the last one.
-         */
-        function* refill() {
-            const empty = inventory.count(bucket)
-            if ((yield* run_node(new look.Towards(across, 64, new move.Dir(back, 1)))) === Status.FAILURE) return Status.FAILURE
-            for (let i = 0; i < empty; i++) {
-                yield* wait.ticks(REFILL_TICKS)
-                if ((yield* run_node(new SequenceNode(...use_once(bucket)))) === Status.FAILURE) return Status.FAILURE
+    /** The floor, row by row: from the start of the first row not done (the end of the one before). */
+    const floor = {
+        name: "the floor",
+        fits: (p) => p.y === 0 && on_floor(p),
+        rest(p) {
+            // standing on a row: the rows before it are there
+            state.rows = Math.max(state.rows, Math.min(p.s, 8))
+            const r = state.rows
+            // to the row's start over rows that are done: onto the row before, then along it
+            const steps = r === 0
+                ? [new move.To(center(0, 0, 0))]
+                : [new move.To(center(p.a, r - 1, 0)), new move.To(center((r - 1) % 2 === 0 ? last : 0, r - 1, 0))]
+            for (let i = r; i < 9; i++) {
+                const is_ice = i === ICE_ROW
+                const block = is_ice ? ice : plank
+                const slot = is_ice ? 3 : 0
+                if (!is_ice) steps.push(planks(length))
+                if (i !== 0) steps.push(new build.Bridge(across, 1, block, { slot }))
+                steps.push(new build.Bridge(i % 2 === 0 ? along : back, last, block, { slot }))
+                steps.push(new ActionNode(() => { state.rows = i + 1 }))
             }
-            return yield* run_node(new look.Towards(across, 64, new move.Dir(along, 1)))
-        }
-        const pours = []
-        for (let i = 0; i < length - 2; i++) {
-            pours.push(...use_once(water), new wait.Ticks(10))
-            // pick the water up again in between: only the ends stay sources; after the last one,
-            // fill the buckets again (from the one before it: none with only one)
-            if (i !== 0) pours.push(...(i === length - 3 ? [new ActionNode(refill)] : use_once(bucket)))
-            pours.push(new look.Towards(across, 64, new move.Dir(along, 1)))
-        }
-        steps.push(new input.Hold(SNEAK, new SequenceNode(...pours)))
-        // break the planks it stood on to pour from
-        steps.push(new inventory.Holding(item.tools.axe, 0, new SequenceNode(
-            new look.Towards(back, 0, new move.Dir(back, 1)),
-            new NestNode(new look.Towards(back, 90), new input.Hold(ATTACK), new wait.Ticks(10)),
-            new NestNode(new look.Towards(back, 0), new input.Hold(ATTACK), new move.Dir(back, length - 3)),
-        )))
-        steps.push(step_done())
-        return steps
+            // sneaking the whole time, also while walking and crafting at the edge
+            return [new input.Hold(SNEAK, new SequenceNode(...steps))]
+        },
     }
 
-    const guarded = [...floor(), ...wall(), ...water_bed(), ...wall(), ...railing()]
-    const pour = place_water() // goes down to pour: no fall guard
+    /**
+     * A 2 high wall at `a`, across the whole floor: up at the far side (8), the first layer
+     * towards the edge (0), up, the second layer back.
+     */
+    function wall(name, a) {
+        return {
+            name,
+            fits: (p) => p.a === a && ((p.y === 0 && p.s === 8) || ((p.y === 1 || p.y === 2) && p.s >= 0 && p.s <= 8)),
+            rest(p) {
+                const steps = [planks(18), new move.Here()]
+                if (p.y === 0) steps.push(new build.Pillar(1, plank, { slot: 0 }))
+                if (p.y <= 1) {
+                    steps.push(
+                        new build.Bridge(push, p.y === 0 ? 8 : p.s, plank, { slot: 0 }),
+                        new build.Pillar(1, plank, { slot: 0 }),
+                    )
+                }
+                steps.push(new build.Bridge(across, p.y === 2 ? 8 - p.s : 8, plank, { slot: 0 }))
+                return steps
+            },
+        }
+    }
+
+    /** The trapdoor bed on row 7, placed from the far end back; ends on the floor at the near wall's start. */
+    const bed = {
+        name: "the trapdoor bed",
+        fits: (p) => (p.y === 2 && p.a === last && p.s === 8) // the far wall's end
+            || (p.y === 0 && p.a === length - 3 && p.s === 7) // down from it, at the first trapdoor
+            || (p.y === 1 && p.s === 7 && on_stream(p)),
+        rest(p) {
+            const steps = [new move.Here()]
+            if (p.y === 2) steps.push(tasks.walk([push, 1], [back, 2]))
+            if (p.y !== 1) {
+                steps.push(
+                    new build.Place(trapdoor, 1, () => build.at(along, 0, 0.9, 1.5)),
+                    new build.StepUp(along),
+                )
+            }
+            const from = p.y === 1 ? p.a : last - 1
+            steps.push(
+                new input.Hold(SNEAK, new build.Bridge(back, from - 1, trapdoor, { slot: 1, pitch: 78 })),
+                tasks.walk([across, 1], [back, 1]),
+                new wait.Ticks(10),
+            )
+            return steps
+        },
+    }
+
+    /** The fence gates on rows 5 and 8, two from each trapdoor, opened; ends up on the far wall. */
+    const railing = {
+        name: "the railing",
+        fits: (p) => (p.y === 2 && p.a === 0 && p.s === 8) // the near wall's end
+            || (p.y === 1 && p.s === 7 && on_stream(p) && p.a >= 1 + Math.floor(state.gates / 2)),
+        rest(p) {
+            const sign = direction.right(push) === back ? 1 : -1
+            const at = (right, up, forward) => () => build.at(push, right, up, forward)
+            // a fence gate on either side: placed sneaking, then used (opened) without
+            const gate = (side) => {
+                const forward = side === 0 ? 2.05 : -1.05
+                return [
+                    new build.Place(fence_gate, 2, at(sign * 0.5, 0.5, forward), { sneak: true }),
+                    new wait.Ticks(2),
+                    new inventory.Holding(fence_gate, 2, new build.Use(at(sign * 0.5, 0.5, forward))),
+                    new wait.Ticks(2),
+                ]
+            }
+
+            const steps = [new move.Here()]
+            let from = 1
+            if (p.y === 2) steps.push(tasks.walk([push, 1], [along, 1]))
+            else {
+                from = p.a
+                // standing ahead: the gates before were done
+                state.gates = Math.max(state.gates, 2 * (from - 1))
+                steps.push(new input.Hold(SNEAK, new move.To(center(from, 7, 1))))
+            }
+            for (let a = from; a <= last - 1; a++) {
+                for (const side of [0, 1]) {
+                    const id = 2 * (a - 1) + side
+                    if (id < state.gates) continue
+                    steps.push(...gate(side), new ActionNode(() => { state.gates = id + 1 }))
+                }
+                steps.push(new input.Hold(SNEAK, new look.Towards(push, 0,
+                    a !== last - 1 ? new move.Dir(along, 1) : new build.StepUp(along))))
+            }
+            return steps
+        },
+    }
+
+    /**
+     * The water: a walkway of planks on row 6 (from the far wall back), then along it pouring
+     * onto the trapdoors; between the ends the water is picked up again, and after the last one
+     * the buckets are filled again. Ends on the far wall.
+     */
+    const pour = {
+        name: "the water",
+        fits: (p) => p.y === 2 && (
+            (p.a === last && p.s === 7) // the railing's end
+            || (p.a === last && p.s === 6 && !state.walkway)
+            || (p.s === 6 && on_stream(p) && (!state.walkway || p.a >= 1 + state.pours))),
+        rest(p) {
+            const spot = () => build.at(across, 0, -1, 1)
+            // select once, then use once: a Holding would put the next water bucket in the hand as
+            // soon as this one is used, and the use, still held, would pour that one too
+            const use_once = (held) => [new inventory.MoveTo(held, 4, { select: true }), new build.Use(spot)]
+            /**
+             * Fill every empty bucket, REFILL_TICKS apart, from the water before the last one poured:
+             * one block back, then back to the last one.
+             */
+            function* refill() {
+                const empty = inventory.count(bucket)
+                if ((yield* run_node(new look.Towards(across, 64, new move.Dir(back, 1)))) === Status.FAILURE) return Status.FAILURE
+                for (let i = 0; i < empty; i++) {
+                    yield* wait.ticks(REFILL_TICKS)
+                    if ((yield* run_node(new SequenceNode(...use_once(bucket)))) === Status.FAILURE) return Status.FAILURE
+                }
+                return yield* run_node(new look.Towards(across, 64, new move.Dir(along, 1)))
+            }
+
+            const steps = [new move.Here()]
+            let from = p.a
+            if (p.s === 7) {
+                steps.push(new move.Dir(push, 1))
+                from = last
+            }
+            if (!state.walkway) {
+                steps.push(
+                    planks(from - 1),
+                    new build.Bridge(back, from - 1, plank, { slot: 0 }),
+                    new ActionNode(() => { state.walkway = true }),
+                )
+                from = 1
+            } else {
+                // standing ahead: the pours before were done
+                state.pours = Math.max(state.pours, from - 1)
+                steps.push(new input.Hold(SNEAK, new move.To(center(from, 6, 2))))
+            }
+            const pours = []
+            for (let i = from - 1; i < length - 2; i++) {
+                pours.push(...use_once(water), new wait.Ticks(10))
+                // pick the water up again in between: only the ends stay sources; after the last one,
+                // fill the buckets again (from the one before it: none with only one)
+                if (i !== 0) pours.push(...(i === length - 3 ? [new ActionNode(refill)] : use_once(bucket)))
+                pours.push(
+                    new look.Towards(across, 64, new move.Dir(along, 1)),
+                    new ActionNode(() => { state.pours = i + 1 }),
+                )
+            }
+            steps.push(new input.Hold(SNEAK, new SequenceNode(...pours)))
+            return steps
+        },
+    }
+
+    /** Breaks the walkway: down through it from the far end, then along under it, back. */
+    const breaking = {
+        name: "breaking the walkway",
+        fits: (p) => p.s === 6 && ((p.y === 2 && p.a >= 1 && p.a <= last) || (p.y === 0 && on_stream(p))),
+        rest(p) {
+            const steps = [new move.Here()]
+            let from = p.a
+            if (p.y === 2) {
+                if (p.a === last) {
+                    steps.push(new look.Towards(back, 0, new move.Dir(back, 1)))
+                    from = last - 1
+                }
+                steps.push(new NestNode(new look.Towards(back, 90), new input.Hold(ATTACK), new wait.Ticks(10)))
+            }
+            steps.push(new NestNode(new look.Towards(back, 0), new input.Hold(ATTACK), new move.Dir(back, from - 1)))
+            return [new inventory.Holding(item.tools.axe, 0, new SequenceNode(...steps))]
+        },
+    }
+
+    /** In the order they're built. */
+    const parts = [floor, wall("the far wall", last), bed, wall("the near wall", 0), railing, pour, breaking]
+
+    // ---- Deciding what to do from where the player is ----
+
+    /** The nodes of the step chosen by choose, then marking it done. */
+    let chosen = null
+
+    /**
+     * From the position: the step it expects, or a later one that fits (skipping ahead: the ones
+     * before count as done). Fails (asking for help, through the job) when only a step it did
+     * already fits, or none.
+     */
+    function choose() {
+        const p = where()
+        for (let i = state.step; i < parts.length; i++) {
+            if (!parts[i].fits(p)) continue
+            if (i !== state.step) logger.debug(`item catcher: skipping ahead to ${parts[i].name}`)
+            state.step = i
+            chosen = new SequenceNode(...parts[i].rest(p), new ActionNode(() => { state.step = i + 1 }))
+            return Status.SUCCESS
+        }
+        const at = `${p.a} along, ${p.s} across, ${p.y} up`
+        const done = parts.slice(0, state.step).reverse().find(step => step.fits(p))
+        help.failed("item_catcher", done
+            ? `at ${at}, ${done.name}, which is done; expected ${parts[state.step].name}`
+            : `at ${at}, nowhere to go on with ${parts[state.step].name} from`)
+        return Status.FAILURE
+    }
+
+    const build_all = new BehaviourNode({ goal: () => state.step >= parts.length, goal_first: true, repeat: true }, new SequenceNode(
+        new ActionNode(choose),
+        new DynamicNode(() => chosen),
+    ))
+
+    // progress: each floor row, then each other step
+    const total = 9 + parts.length - 1
+    const done = () => state.step === 0 ? state.rows : 9 + state.step - 1
+
+    const below_floor = () => {
+        const player = Player.getPlayer()
+        if (!player) return null
+        const y = player.getPos().y
+        return y < state.start.y - 0.5 ? `fell below the floor, to y ${Math.floor(y)}` : null
+    }
+
+    // after a pause (asking for help, or you paused it) it chooses again from where the player is
+    const work = new SequenceNode(
+        new citadel.Fortify(),
+        new FreshAfterPauseNode(new help.Guard("NoFall", below_floor, new ReactiveSequenceNode(
+            new progress.Set(done, total, "Step"),
+            build_all,
+        ))),
+    )
+
     return new SequenceNode(
         new move.Here(),
+        new ActionNode(() => { state.start = vec.player().floor().with({ y: vec.feet_y() }) }),
         new ActionNode(print_requirements),
         new ui.Confirm(plan, "§eThe item catcher goes in the yellow box, the water pushes items "
             + `along the blue arrow.${chest ? " The supply chest goes in the green box." : ""}`
             + "\n§ePress the key to build, hold it to cancel."),
-        new citadel.Fortify(),
-        new ReactiveSequenceNode(
-            new progress.Set(() => state.done, state.total, "Step"),
-            new SequenceNode(new help.NoFall(0.5, new SequenceNode(...guarded)), ...pour),
-        ),
+        // bypass left as it is: breaking the walkway may need it
+        tasks.job("Item catcher", work, { announce: false, bypass: null }),
     )
 }
