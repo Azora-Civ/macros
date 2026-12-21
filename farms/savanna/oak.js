@@ -6,7 +6,7 @@ module.exports = layered({
     spacing: 9,
     layers: 10,
     layer: (start) => tasks.tree_farm(start, {
-        wood: "oak",
+        wood: "oak", logs:4,
         rows: 17, row_offset: 5, row_dir: WEST,
         cols: 18, col_offset: 5, col_dir: SOUTH,
     }),
