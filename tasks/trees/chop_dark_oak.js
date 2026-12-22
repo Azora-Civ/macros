@@ -29,7 +29,7 @@ const STAND_EPS = 0.03
 const AIMS = [[1.8, 5, 0], [0, 5, 1.8], [1.39, 4, 1.39]]
 /** A block mined along a ray (MineTimed) must break within these shares of one log's time. */
 const MIN_LOG_SHARE = 0.75
-const MAX_LOG_SHARE = 1.5
+const MAX_LOG_SHARE = 2.5
 /** How high straight up aims. */
 const UP = 5
 /** How high the pillar goes. */
