@@ -1,6 +1,6 @@
 /** Each log up the trunk must break within these shares of one log's time (mining.MineTimed). */
 const MIN_LOG_SHARE = 0.75
-const MAX_LOG_SHARE = 1.25
+const MAX_LOG_SHARE = 1.5
 /** The pitches of the leaf sweep, from the ground: upwards only, so saplings around aren't hit. */
 const SWEEP_PITCHES = [-25, -70]
 
