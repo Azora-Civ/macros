@@ -91,6 +91,12 @@ module.exports = [
                 type: "boolean",
                 default: false,
             },
+            {
+                name: "revisit_rows",
+                description: "Walk harvested rows again after about 3 minutes, to pick up saplings that fell on the walkways.",
+                type: "boolean",
+                default: false,
+            },
         ],
     },
 ]

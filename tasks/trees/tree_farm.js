@@ -5,6 +5,14 @@ const woods = require("./woods")
 const SPARE_AXE_USES = 3
 
 /**
+ * How long after its harvest a row is walked again (setting tree revisit_rows). In vanilla a leaf
+ * decays after 68 s on average, so by 3 minutes about 93% are gone; items despawn after 5.
+ */
+const REVISIT_MS = 180_000
+/** How old another row must be to walk back over that one (by then about 73% are gone). */
+const REVISIT_BACK_MS = 90_000
+
+/**
  * Harvests one layer of a tree farm: trees in a grid, walked as a snake (see snake_grid.js), each
  * chopped and replanted with tasks.tree_basic.
  *
@@ -22,6 +30,11 @@ const SPARE_AXE_USES = 3
  * At the start or end of a row it skips straight across to the next row when that saves
  * snaking through one. At the end of a row, or when the inventory is full, it drops the logs,
  * leaves, sticks and apples (uncompacted, unnamed).
+ *
+ * With the setting tree revisit_rows it walks harvested rows again, for the saplings that fell on
+ * the walkways as the leaves decayed: at the end of a row, when the oldest one is due
+ * (REVISIT_MS), it walks that one and comes back over another; after the last tree it walks the
+ * ones left, oldest first, however fresh.
  *
  * When mining fails (most likely out of axes, saplings or blocks: farm.needs() says what the
  * rest of the harvest takes) it comes down to the ground at that tree and fails there. After a
@@ -51,7 +64,11 @@ module.exports = function tree_farm(start, { wood, axe = item.tools.axe, logs = 
     const axe_uses = () => kind.per_tree.axe_uses ?? resolve(logs) + 1
     const tree_axe = item.of(axe).durability(item.of(axe).min_durability + axe_uses() + SPARE_AXE_USES)
 
-    const state = { completed_tree: -1 }
+    const state = {
+        completed_tree: -1,
+        /** Harvested rows to walk again, oldest first; at: when it was done, by the real clock (leaves decay during a pause too). @type {{ row: number, at: number }[]} */
+        revisits: [],
+    }
 
     // where the bot may be: the walkways and tree spots, high enough for a chop that climbs, and
     // the area a chop works in (kind.area: e.g. the rest of a 2x2), at the corner trees
@@ -158,9 +175,106 @@ module.exports = function tree_farm(start, { wood, axe = item.tools.axe, logs = 
                 // on the walkways for the next tree: on the way going back up a row, and where
                 // the row walkways start
                 new move.To(() => local_state.target),
-                new ActionNode(() => { state.completed_tree = local_state.target_id }),
+                new ActionNode(() => {
+                    state.completed_tree = local_state.target_id
+                    if (is_row_end(local_state.target_id)) queue_revisit(grid.cell(local_state.target_id).row)
+                }),
             )
         )
+    }
+
+    /** Whether tree `id` is the last of its row on the snake. */
+    function is_row_end(id) {
+        return id % grid.cols === grid.cols - 1
+    }
+
+    /** Row `row` was just harvested: walk it again later, when the settings say so. */
+    function queue_revisit(row) {
+        if (!config.get("tree.revisit_rows") || !config.get("tree.do_mine")) return
+        drop_revisits([row])
+        state.revisits.push({ row, at: Time.time() })
+    }
+
+    /** These rows needn't be walked again (any more). */
+    function drop_revisits(rows) {
+        state.revisits = state.revisits.filter(({ row }) => !rows.includes(row))
+    }
+
+    /** The rows to walk again, oldest first: only ones done to their last tree; none with the setting off. */
+    function pending_revisits() {
+        if (!config.get("tree.revisit_rows")) return []
+        return state.revisits.filter(({ row }) => (row + 1) * grid.cols - 1 <= state.completed_tree)
+    }
+
+    /**
+     * The rows to walk now from the end of a row: the oldest when it's due, then the one to come
+     * back over (walking one row ends on the wrong side): the next oldest, or the same one when
+     * that's too fresh. Null when none is due.
+     */
+    function due_revisit() {
+        const [oldest, next] = pending_revisits()
+        const age = (entry) => Time.time() - entry.at
+        if (!oldest || age(oldest) < REVISIT_MS) return null
+        return [oldest.row, next && age(next) >= REVISIT_BACK_MS ? next.row : oldest.row]
+    }
+
+    /**
+     * The trees to walk by, one at a time, from tree `from` over the whole of each of `rows`: to
+     * the nearest end of the row it's in, along the ends (where the rows are joined) to the next
+     * row, and over that to its other end. With `home` (a tree at the end of a row), then along
+     * the ends to there.
+     */
+    function revisit_route(from, rows, home = null) {
+        const ids = [from]
+        let { row, col } = grid.cell(from)
+        const walk_to = (to_row, to_col) => {
+            while (row !== to_row || col !== to_col) {
+                if (col !== to_col) col += Math.sign(to_col - col)
+                else row += Math.sign(to_row - row)
+                ids.push(grid.id_of({ row, col }))
+            }
+        }
+        const far_col = grid.cols - 1
+        for (const next of rows) {
+            const end = col < far_col - col ? 0 : far_col
+            walk_to(row, end)
+            walk_to(next, end)
+            walk_to(next, far_col - end)
+        }
+        if (home !== null) {
+            const { row: home_row, col: home_col } = grid.cell(home)
+            walk_to(home_row, col)
+            walk_to(home_row, home_col)
+        }
+        return ids
+    }
+
+    /**
+     * Walks `rows` again, from where the player is (see revisit_route), hitting with an empty hand
+     * like test_tree (level, so over the saplings). When it can't get past a tree (grown back), it
+     * gives up on these rows and goes back the way it came; that doesn't count as the tree not
+     * being mined, or everything after it would be harvested again. Halted halfway (a pause), the
+     * rows stay queued. Throws when it can't get back either.
+     */
+    function* walk_revisit(rows, home = null) {
+        const hop = (id) => run_node(new NestNode(
+            new look.Forward(),
+            new inventory.Holding(null, 0),
+            new input.Hold(ATTACK),
+            new move.To(grid.pos(id)),
+        ))
+        const ids = revisit_route(Math.max(grid.id_at(vec.player()), 0), rows, home)
+        for (let i = 0; i < ids.length; i++) {
+            progress.set(i, ids.length, "Revisit") // (also tells help.Watchdog it isn't stuck)
+            if ((yield* hop(ids[i])) !== Status.FAILURE) continue
+
+            logger.debug(`Can't get to tree ${ids[i]} to revisit rows ${rows.join(", ")}: going back`)
+            for (const id of ids.slice(0, i).reverse()) {
+                if ((yield* hop(id)) === Status.FAILURE) throw new Error(`Stuck revisiting rows, on the way back to tree ${id}`)
+            }
+            break
+        }
+        drop_revisits(rows)
     }
 
     /**
@@ -210,16 +324,26 @@ module.exports = function tree_farm(start, { wood, axe = item.tools.axe, logs = 
                     const unfinished = in_tree && id > state.completed_tree
 
                     local_state.from_id = id
+                    // just finished a row: the rows to walk again first, if any is due
+                    local_state.revisit = local_state.forward && in_tree && id === state.completed_tree && is_row_end(id)
+                        ? due_revisit() : null
                     local_state.skip_id = in_tree && !unfinished ? skip_target(id, step) : null
                     if (local_state.forward) local_state.target_id = in_tree && !unfinished ? id + 1 : id
                     else local_state.target_id = id - 1
                 }),
                 new SelectorNode(
+                    // walk older rows again and come back here; the next step plans again
+                    new SequenceNode(
+                        new ConditionNode(() => local_state.revisit !== null),
+                        new ActionNode(function* revisit() {
+                            yield* walk_revisit(local_state.revisit, local_state.from_id)
+                        }),
+                    ),
                     // skip to the next row; if that tree isn't mined after all (the test lowered
                     // completed_tree, so the next step snakes instead), walk back to the tree it
                     // came from rather than stand on the walkway's edge
                     new SequenceNode(
-                        new ConditionNode(() => local_state.skip_id !== null),
+                        new ConditionNode(() => local_state.revisit === null && local_state.skip_id !== null),
                         new SelectorNode(
                             test_tree(() => local_state.skip_id),
                             new NestNode(
@@ -229,11 +353,11 @@ module.exports = function tree_farm(start, { wood, axe = item.tools.axe, logs = 
                         ),
                     ),
                     new SequenceNode(
-                        new ConditionNode(() => local_state.target_id <= state.completed_tree),
+                        new ConditionNode(() => local_state.revisit === null && local_state.target_id <= state.completed_tree),
                         test_tree(() => local_state.target_id),
                     ),
                     new SequenceNode(
-                        new ConditionNode(() => local_state.target_id > state.completed_tree),
+                        new ConditionNode(() => local_state.revisit === null && local_state.target_id > state.completed_tree),
                         mine_tree(() => local_state.target_id),
                     ),
                 ),
@@ -253,8 +377,14 @@ module.exports = function tree_farm(start, { wood, axe = item.tools.axe, logs = 
             new SelectorNode(
                 new SequenceNode( // the layer, then back to start
                     traverse(true),
+                    new ActionNode(function* revisit_left() { // the rows not walked again yet
+                        for (let left; (left = pending_revisits()).length > 0;) yield* walk_revisit([left[0].row])
+                    }),
                     traverse(false),
-                    new ActionNode(() => { state.completed_tree = -1 }), // next run is a new harvest
+                    new ActionNode(() => { // next run is a new harvest
+                        state.completed_tree = -1
+                        state.revisits = []
+                    }),
                 ),
                 new SequenceNode( // failed (out of items): down at this tree, and fail for whoever refills
                     new mining.Down(Math.floor(start.y), { axe }),
