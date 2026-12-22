@@ -54,18 +54,6 @@ module.exports = function build_tree_farm_layer(row_dir, col_dir, {
     const DIRT_SLOT = 0
     const PANE_SLOT = 1
     const STACK = 64
-    /**
-     * How far past the middle of the start block it stands to place the first pane: its middle
-     * off the block (sneaking with its middle on a lodestone rides the elevator down), its back
-     * edge still on it (past 0.8 it falls). A tap of the key moves it about 0.22 from standing.
-     */
-    const OVER_EDGE = 0.52
-    const MAX_TAPS = 10
-    /** Ticks without moving that count as standing still, after a tap. */
-    const STILL_TICKS = 2
-    /** Where the first pane is clicked: on the start block's end, this far to the side of the middle (missing a pane already there, whose post is in the middle) and down from its top. */
-    const FIRST_SIDE = 0.25
-    const FIRST_DOWN = 0.3
 
     if (row_offset < size + 1 || col_offset < size + 1)
         throw new Error(`the offsets must be at least ${size + 1}${big ? " for big trees" : ""}: one walkway block between trees`)
@@ -113,40 +101,6 @@ module.exports = function build_tree_farm_layer(row_dir, col_dir, {
     /** The cells of a tree's dirt: its spot, and with big the rest of its 2x2. */
     const square = (c) => big ? [c, plus(c, ALONG), plus(c, ACROSS), plus(plus(c, ALONG), ACROSS)] : [c]
 
-    /**
-     * Off the start without sneaking (see OVER_EDGE): walks backwards in taps, one tick of the key
-     * each and then standing still, until its middle is past the edge in `dir`, and places the
-     * first pane against the start block's end there. Whether it went down shows when bridging
-     * from there: sneaking, it stops at the edge and places it again.
-     */
-    function off_start(dir) {
-        const start = center({ a: 0, s: 0 })
-        const ahead = direction.to_vec(dir)
-        const back = { yaw: direction.back(dir), pitch: 78 }
-        return [
-            new look.Forward(new move.To(start)),
-            new ActionNode(function* over_edge() {
-                const past = () => vec.player().sub(start).dot(ahead)
-                for (let taps = 0; past() < OVER_EDGE; taps++) {
-                    if (taps >= MAX_TAPS) throw new Error("Couldn't step over the edge of the start block")
-                    look.want(back)
-                    input.want(BACKWARD)
-                    yield
-                    let last = vec.player()
-                    for (let still = 0; still < STILL_TICKS;) {
-                        look.want(back)
-                        yield
-                        still = vec.player().distance(last) < 0.002 ? still + 1 : 0
-                        last = vec.player()
-                    }
-                }
-            }),
-            new build.Place(pane, PANE_SLOT, () => start.add(ahead.scale(0.5))
-                .add(direction.to_vec(direction.right(dir)).scale(FIRST_SIDE))
-                .add(vec(0, -FIRST_DOWN, 0))),
-        ]
-    }
-
     // ---- The steps. Each: the cells it can carry on from (fits), and the nodes doing the rest from there (rest). ----
 
     /**
@@ -186,7 +140,7 @@ module.exports = function build_tree_farm_layer(row_dir, col_dir, {
                 const steps = []
                 let i = line.findIndex(c => same(c, p))
                 // on the start: off it before sneaking
-                if (i === 0 && id === 0) first.push(...off_start(dir))
+                if (i === 0 && id === 0) first.push(new build.OffStart(center(from), dir, pane, PANE_SLOT))
                 // from that cell's middle (the player may be past it: off the start)
                 if (i >= 0) steps.push(new ActionNode(() => move.set_origin(center(line[i]))))
                 else {
