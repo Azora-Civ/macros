@@ -33,7 +33,8 @@
  * one against `row_dir` (away from the layer). What it still doesn't have, it names in chat, and it
  * goes on anyway.
  *
- * Needs dirt, glass panes (or glass, with the crafting table) and stone for /ctf.
+ * Needs dirt or moss blocks (mixed is fine; "dirt" here means either), glass panes (or glass, with
+ * the crafting table) and stone for /ctf.
  *
  * @param {number} row_dir the way rows follow each other
  * @param {number} col_dir the way the trees of the first row follow each other (and the first tree is from the start)
@@ -42,7 +43,7 @@
 module.exports = function build_tree_farm_layer(row_dir, col_dir, {
     rows = 5, cols = 5, row_offset = 5, col_offset = 5, big = false, chest = true,
 } = {}) {
-    const dirt = item("dirt").exact()
+    const dirt = item.any("dirt", "moss_block") // what the trees stand on: either will do
     const pane = item("glass_pane")
     const stone = item("stone").exact()
     const glass = item("glass").exact()
@@ -283,7 +284,7 @@ module.exports = function build_tree_farm_layer(row_dir, col_dir, {
         logger.info(`§6Build Requirements §7(${rows} x ${cols} trees, ${width} x ${depth} blocks)§6:`)
         logger.info(`§eGlass panes: §f${item.amount(all.panes)}`
             + (chest ? ` §7(or glass in the chest: ${GLASS_PER_CRAFT} make ${PANES_PER_CRAFT} at the crafting table)` : ""))
-        logger.info(`§eDirt: §f${item.amount(all.dirt)}`)
+        logger.info(`§eDirt or moss blocks: §f${item.amount(all.dirt)}`)
         logger.info(`§eStone (for /ctf): §f${item.amount(all.panes + all.dirt)}`)
         const slots = stacks(all)
         if (slots > 30) logger.info(`§7That's ${slots} stacks: ${chest ? "it restocks from the supply chest as it goes" : "more than it can carry at once"}.`)
@@ -437,7 +438,7 @@ module.exports = function build_tree_farm_layer(row_dir, col_dir, {
         new move.Here(),
         new ActionNode(() => { state.start = vec.player().floor().with({ y: vec.feet_y() }) }),
         new ActionNode(print_requirements),
-        new ui.Confirm(plan, "§eThe tree farm layer goes in the yellow box, the dirt in the brown ones."
+        new ui.Confirm(plan, "§eThe tree farm layer goes in the yellow box, the dirt or moss in the brown ones."
             + `${chest ? " The supply chest goes in the green box, a crafting table (for glass into panes) may go in the orange one." : ""}`
             + "\n§ePress the key to build, hold it to cancel."),
         tasks.job("Tree farm layer", work, { announce: false }),

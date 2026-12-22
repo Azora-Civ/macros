@@ -4,7 +4,7 @@
 const args = require("../_args.js")
 
 module.exports = {
-    help: "Builds one layer of a tree farm: dirt for each tree, joined by glass pane walkways. "
+    help: "Builds one layer of a tree farm: dirt or moss for each tree, joined by glass pane walkways. "
         + "Stand on the layer's start (on a layered farm, its lodestone), one col_offset before the "
         + "first tree. Prints what it needs, shows the outline and pauses first.",
     usage: [["<row_dir> <col_dir> [rows=5] [cols=5] [row_offset=5] [col_offset=5] [big=false] [chest=true]",
@@ -12,7 +12,7 @@ module.exports = {
         + "of a row <col_offset> apart <col_dir>; big=true for 2x2 trees; chest: a supply chest one block "
         + "back from the start, restocked from at the start of a row; short of panes, it crafts glass from "
         + "the chest at a crafting table beside it, if there is one"]],
-    needs: "dirt and glass panes (or glass, with the crafting table)",
+    needs: "dirt or moss blocks (mixed is fine), and glass panes (or glass, with the crafting table)",
 
     /** @param {(args?: (builder: CommandBuilder) => CommandBuilder) => void} with_args */
     register(with_args) {
