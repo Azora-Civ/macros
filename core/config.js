@@ -48,12 +48,6 @@ module.exports = [
         default: true,
     },
     {
-        name: "announce_jobs",
-        description: "Post \"started: <farm>\" and \"finished: <farm>\" in the AzoraFarms group chat (no ping).",
-        type: "boolean",
-        default: true,
-    },
-    {
         name: "prevent_logout",
         description: "Stay logged in when a script finishes or fails, so you don't have to queue again.",
         type: "string",

@@ -2,7 +2,7 @@
  * The frame every job runs in (the service wraps each farm's tree in it), so a farm's tree is only
  * the work:
  *
- *   - announces "started: <name>" and "finished: <name>" in the group (config announce_jobs)
+ *   - announces "started: <name>" and "finished: <name>" in the group
  *   - turns Citadel's bypass off (/ctb, see citadel.Bypass) before the work, so the bot can't
  *     break reinforced blocks: the farm itself
  *   - stays joined: while disconnected the work waits (suspended, not restarted) and the bot rejoins
