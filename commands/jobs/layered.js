@@ -40,11 +40,19 @@ function farm_here(stop, said) {
 
 /**
  * Each stop of `mask` in turn, riding the elevator up to it; then back down to the first. A stop
- * that's done is skipped when it runs again (a retry after asking for help).
+ * that's done is skipped when it runs again (a retry after asking for help), and the one that
+ * failed runs its same farm again: the bot may be anywhere in the layer by then, and the farm
+ * remembers how far it was.
  */
 function stops_work(mask) {
     const done = new Set()
     const said = new Set()
+    /** The farm's work at each stop reached so far: looked up once, standing on its lodestone. @type {Map<number, BaseNode>} */
+    const works = new Map()
+    const work_at = (stop) => {
+        if (!works.has(stop)) works.set(stop, farm_here(stop, said))
+        return works.get(stop)
+    }
     let at = 0 // the stop the player is at, counted from where it started
     const ride_to = (stop) => new SequenceNode(
         new move.Elevator(() => stop - at),
@@ -53,8 +61,11 @@ function stops_work(mask) {
     const steps = [...mask].map((letter, stop) => new SelectorNode(
         new ConditionNode(() => done.has(stop)),
         new SequenceNode(
-            ride_to(stop),
-            ...(letter === "x" ? [new DynamicNode(() => farm_here(stop, said))] : []),
+            new SelectorNode(
+                new ConditionNode(() => works.has(stop)), // a retry: already on this layer
+                ride_to(stop),
+            ),
+            ...(letter === "x" ? [new DynamicNode(() => work_at(stop))] : []),
             new ActionNode(() => { done.add(stop) }),
         ),
     ))
