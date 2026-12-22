@@ -1,5 +1,0 @@
-﻿module.exports = {
-    direction(string) {
-
-    }
-}
