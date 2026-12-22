@@ -27,18 +27,18 @@ function only_if(name, node) {
  *
  * @param {any} axe what to chop with
  * @param {any} sapling what to replant
- * @param {{ log?: any, drop?: any[] | null | (() => any[] | null), center?: {x: number, y: number, z: number} | null, drop_dir?: number | (() => number) | null, chop?: BaseNode | null, plant?: BaseNode | null, hoe?: any, logs?: number | (() => number) | null, area?: ((position: any) => any) | null }} [options]
+ * @param {{ log?: any, drop?: any[] | null | (() => any[] | null), center?: {x: number, y: number, z: number} | null, drop_dir?: number | (() => number) | null, chop?: BaseNode | null, plant?: BaseNode | null, hoe?: any, logs?: number | (() => number), area?: ((position: any) => any) | null }} [options]
  *   log: the tree's log (of these it drops all but one stack, its fullest); drop: items to throw away after replanting (none: nothing);
  *   center: what to throw towards (default: the way the player faces); drop_dir: a direction
  *   to throw in instead (e.g. NORTHWEST), whatever center is; chop: how to chop the tree, for
  *   trees that aren't a straight trunk (e.g. tasks.chop_acacia), by default straight up
  *   (tasks.chop_straight); plant: how to replant (e.g. tasks.plant_square for a 2x2), by default one sapling
  *   below; hoe: what the default chop sweeps the leaves with (setting tree sweep_leaves;
- *   default any hoe); logs: how many logs the default chop expects above the head, where it stops (default no limit); area: where the bot may go while at it, given the tree's spot (default
+ *   default any hoe); logs: how many logs above the head the default chop mines for (default 3); area: where the bot may go while at it, given the tree's spot (default
  *   its column; a chop that steps into the rest of a 2x2 needs that too). drop may be a
  *   function, resolved each time the node starts.
  */
-function tree_basic(axe, sapling, { log = null, drop = null, center = null, drop_dir = null, chop = null, plant = null, hoe = item.tools.hoe, logs = null, area = null } = {}) {
+function tree_basic(axe, sapling, { log = null, drop = null, center = null, drop_dir = null, chop = null, plant = null, hoe = item.tools.hoe, logs = 3, area = null } = {}) {
     const state = {}
     const log_key = log && item.of(log).key()
 
