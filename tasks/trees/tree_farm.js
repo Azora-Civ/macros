@@ -42,6 +42,9 @@ const REVISIT_BACK_MS = 90_000
  * that tree again (not the one before: walking back from up a tree could get stuck on the way
  * and take a done tree for one still standing).
  *
+ * Out of something a tree takes (saplings, axes, hoes) it doesn't fail at that tree but walks back to the start first (walk_home) and
+ * fails there. The next run walks out again over the done trees, and replants the one it stopped at.
+ *
  * @param {any} start where the layer starts, below the first tree of row 0
  * @param {{ wood: string, axe?: any, logs?: number, rows: number, row_offset: number, row_dir: number, cols: number, col_offset: number, col_dir: number, chop?: (() => BaseNode) | null, plant?: (() => BaseNode) | null, trunk?: [number, number] | null }} options
  *   wood: the kind of tree, e.g. "oak" (see woods.js: acacia and dark_oak chop their own way);
@@ -68,6 +71,8 @@ module.exports = function tree_farm(start, { wood, axe = item.tools.axe, logs = 
         completed_tree: -1,
         /** Harvested rows to walk again, oldest first; at: when it was done, by the real clock (leaves decay during a pause too). @type {{ row: number, at: number }[]} */
         revisits: [],
+        /** What it ran out of when it failed (see out_of): back to the start before asking for help. @type {string | null} */
+        out_of: null,
     }
 
     // where the bot may be: the walkways and tree spots, high enough for a chop that climbs, and
@@ -164,7 +169,7 @@ module.exports = function tree_farm(start, { wood, axe = item.tools.axe, logs = 
                     kind.enter(local_state.target, local_state.entry)
                     return new NestNode(
                         new look.At(() => local_state.entry.add(vec(0, 1, 0))),
-                        new inventory.Holding(config.get("tree.do_mine") ? tree_axe : axe, 0),
+                        new inventory.Holding(entry_axe(), 0),
                         new input.Hold(ATTACK),
                         new move.To(() => local_state.entry),
                     )
@@ -249,6 +254,14 @@ module.exports = function tree_farm(start, { wood, axe = item.tools.axe, logs = 
         return ids
     }
 
+    /** Walks to tree `id` (-1: the start) hitting with an empty hand; its status: FAILURE when stuck. */
+    const hop = (id) => run_node(new NestNode(
+        new look.Forward(),
+        new inventory.Holding(null, 0),
+        new input.Hold(ATTACK),
+        new move.To(grid.pos(id)),
+    ))
+
     /**
      * Walks `rows` again, from where the player is (see revisit_route), hitting with an empty hand
      * like test_tree (level, so over the saplings). When it can't get past a tree (grown back), it
@@ -257,12 +270,6 @@ module.exports = function tree_farm(start, { wood, axe = item.tools.axe, logs = 
      * rows stay queued. Throws when it can't get back either.
      */
     function* walk_revisit(rows, home = null) {
-        const hop = (id) => run_node(new NestNode(
-            new look.Forward(),
-            new inventory.Holding(null, 0),
-            new input.Hold(ATTACK),
-            new move.To(grid.pos(id)),
-        ))
         const ids = revisit_route(Math.max(grid.id_at(vec.player()), 0), rows, home)
         for (let i = 0; i < ids.length; i++) {
             progress.set(i, ids.length, "Revisit") // (also tells help.Watchdog it isn't stuck)
@@ -275,6 +282,85 @@ module.exports = function tree_farm(start, { wood, axe = item.tools.axe, logs = 
             break
         }
         drop_revisits(rows)
+    }
+
+    /** What to walk into a tree with: an axe for the whole tree, or any when only the bottom is mined. */
+    const entry_axe = () => config.get("tree.do_mine") ? tree_axe : axe
+
+    /** What `trees` trees take, by the settings: saplings, axe uses (about logs + 1) and hoe uses. */
+    // (no saplings when not planting; when not mining the top, an axe use or two per tree for the
+    // bottom, and no hoe)
+    function needs_for(trees) {
+        const mine = config.get("tree.do_mine")
+        const planting = config.get("tree.do_plant")
+        const { saplings, hoe_uses } = kind.per_tree
+        return item.list(
+            ...(planting ? [kind.sapling.times(trees * saplings)] : []),
+            item.of(axe).uses(trees * (mine ? axe_uses() : 2)),
+            ...(mine && hoe_uses > 0 ? [item.tools.hoe.uses(trees * hoe_uses)] : []),
+        )
+    }
+
+    /** What there's too little of to do one more tree, e.g. "Oak Sapling, Hoe"; null when there's enough. */
+    function out_of() {
+        // one axe has to last the whole tree: several worn ones can add up to enough uses
+        if (inventory.count(entry_axe()) === 0) return String(entry_axe())
+        const short = inventory.missing(needs_for(1))
+        return short.length > 0 ? short.map(entry => entry.item).join(", ") : null
+    }
+
+    /**
+     * The trees to walk by from where the player is to the start (-1), over harvested rows only:
+     * back along its row to the end it came in by (none of it when it's at an end already), along
+     * the ends to row 0, and over that to the start.
+     */
+    function home_route() {
+        const id = grid.id_at(vec.player())
+        const in_tree = kind.cells(grid.pos(id)).some(cell => vec.player().same_block(cell))
+        const ids = []
+        let at = in_tree ? id : id - 1 // between two trees id is the one ahead
+        while (at >= 0) {
+            ids.push(at)
+            const { row, col } = grid.cell(at)
+            const at_end = col === 0 || col === grid.cols - 1
+            at = row > 0 && at_end ? grid.id_of({ row: row - 1, col }) : at - 1
+        }
+        return [...ids, -1]
+    }
+
+    /**
+     * Walks into tree `id`, which is in the way, with the axe: only its bottom logs are mined. It
+     * counts as not done from then on (and with it the ones after): the next run does the rest.
+     */
+    function* cut_through(id) {
+        state.completed_tree = Math.min(state.completed_tree, id - 1)
+        const spot = grid.pos(id)
+        const cells = kind.cells(spot)
+        // all the cells of a 2x2, each next to the one before, from the one it stands before
+        const ring = cells.length === 4 ? [cells[0], cells[1], cells[3], cells[2]] : cells
+        const entry = entry_cell(spot)
+        const first = Math.max(ring.findIndex(cell => cell.same_block(entry)), 0)
+        for (let i = 0; i < ring.length; i++) {
+            const cell = ring[(first + i) % ring.length]
+            if ((yield* run_node(new mining.MoveMine(cell, { tool: axe }))) === Status.FAILURE) return Status.FAILURE
+        }
+        return yield* hop(id)
+    }
+
+    /**
+     * Walks back to the start without needing saplings or a fresh axe (traverse(false) would
+     * harvest a tree that grew back on the way, and fail at it). Throws when it can't get past a
+     * tree: cutting through takes an axe above its reserve (item.tools.axe: 10 durability).
+     */
+    function* walk_home() {
+        const ids = home_route()
+        for (let i = 0; i < ids.length; i++) {
+            progress.set(i, ids.length, "Back to start") // (also tells help.Watchdog it isn't stuck)
+            if ((yield* hop(ids[i])) !== Status.FAILURE) continue
+            if (ids[i] < 0 || (yield* cut_through(ids[i])) === Status.FAILURE) {
+                throw new Error(`Out of ${state.out_of}, and stuck on the way back to the start at ${vec.player().floor()}`)
+            }
+        }
     }
 
     /**
@@ -387,8 +473,14 @@ module.exports = function tree_farm(start, { wood, axe = item.tools.axe, logs = 
                     }),
                 ),
                 new SequenceNode( // failed (out of items): down at this tree, and fail for whoever refills
+                    // (looked at before going down: that may pick up a sapling)
+                    new ActionNode(() => { state.out_of = out_of() }),
                     new mining.Down(Math.floor(start.y), { axe }),
-                    new ActionNode(() => Status.FAILURE),
+                    new ConditionNode(() => state.out_of !== null), // anything else: fail here
+                    new ActionNode(function* back_to_start() {
+                        yield* walk_home()
+                        throw new Error(`Out of ${state.out_of}, walked back to the start`)
+                    }),
                 ),
             ),
         ),
@@ -397,18 +489,7 @@ module.exports = function tree_farm(start, { wood, axe = item.tools.axe, logs = 
     // for whoever restocks, outside: inventory.missing(farm.needs()) is the shortfall
     /** Trees still to do this harvest (all of them once a harvest is done). */
     node.remaining = () => grid.last_id - state.completed_tree
-    /** What the rest of the harvest needs: saplings, axe uses (about logs + 1) and hoe uses per tree. */
-    // (by the settings: no saplings when not planting; when not mining the top, an axe use or
-    // two per tree for the bottom, and no hoe)
-    node.needs = () => {
-        const mine = config.get("tree.do_mine")
-        const planting = config.get("tree.do_plant")
-        const { saplings, hoe_uses } = kind.per_tree
-        return item.list(
-            ...(planting ? [kind.sapling.times(node.remaining() * saplings)] : []),
-            item.of(axe).uses(node.remaining() * (mine ? axe_uses() : 2)),
-            ...(mine && hoe_uses > 0 ? [item.tools.hoe.uses(node.remaining() * hoe_uses)] : []),
-        )
-    }
+    /** What the rest of the harvest needs (see needs_for). */
+    node.needs = () => needs_for(node.remaining())
     return node
 }
