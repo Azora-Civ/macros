@@ -65,9 +65,7 @@ const service = {
     /** The script key was pressed (/bot start): see the top of this file. */
     press() {
         if (job !== null) {
-            runner.pause()
-            logger.info(runner.is_paused() ? "§6[bot] Paused." : "§a[bot] Resumed.")
-            return
+            return runner.pause() // (the HUD shows PAUSED)
         }
 
         if (!Player.getPlayer()) return logger.info("§c[bot] Join a world first.")

@@ -94,7 +94,7 @@ module.exports = function tree_farm(start, { wood, axe = item.tools.axe, logs = 
      */
     function on_way(pos) {
         if (lined_up(pos)) return true
-        help.failed("tree_farm", `Off the walkway to the tree at ${pos.floor()}, at ${vec.player().floor()}`)
+        help.failed(null, `Off the walkway to the tree at ${pos.floor()}, at ${vec.player().floor()}`)
         return false
     }
 

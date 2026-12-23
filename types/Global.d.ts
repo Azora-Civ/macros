@@ -44,6 +44,7 @@ declare const tasks: {
     walk: typeof import("../tasks/jobs/walk")
     build_tree_farm_layer: typeof import("../tasks/build/tree_farm_layer")
     build_melon_bed: typeof import("../tasks/build/melon_bed")
+    build_crop_layer: typeof import("../tasks/build/crop_layer")
     build_water_catchment: typeof import("../tasks/build/water_catchment")
 }
 

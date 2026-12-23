@@ -19,13 +19,14 @@
  *
  * @param {string} name shown in chat, on the HUD and in the announcements
  * @param {BaseNode} body the work
- * @param {{ announce?: boolean, logout?: boolean, min_health?: number, stuck_ms?: number, server?: string, keep_layout?: boolean, bypass?: boolean | null }} [options]
+ * @param {{ announce?: boolean, logout?: boolean, min_health?: number, stuck_ms?: number, server?: string, keep_layout?: boolean, bypass?: boolean | null, named?: boolean }} [options]
  *   announce: say started / finished (default true); logout: log out when done or asking for
  *   help (default true; config prevent_logout may still keep it logged in); min_health: ask for help
  *   below this health (default 14 of 20); stuck_ms: ask for help after this long without
  *   progress (default 5 min); server: what to stay joined to (default: the current one); keep_layout: restore the inventory layout when done (default true);
  *   bypass: /ctb before the work (default false: off; true: on, for a job that breaks reinforced
- *   blocks; null: leave it as it is)
+ *   blocks; null: leave it as it is); named: asking for help starts with the job's name (default
+ *   true; false: with where the player is)
  */
 module.exports = function job(name, body, {
     announce = true,
@@ -35,6 +36,7 @@ module.exports = function job(name, body, {
     server = world.current_world(),
     keep_layout = true,
     bypass = false,
+    named = true,
 } = {}) {
     /** What's been said this run: each announcement goes out once, whatever restarts. */
     const said = new Set()
@@ -65,7 +67,7 @@ module.exports = function job(name, body, {
             // again on every retry: after a rejoin, or someone toggled it while it was paused
             new SequenceNode(...(bypass === null ? [] : [new citadel.Bypass(bypass)]), work),
             new SequenceNode( // failed: ask for help; after you resume, fail so the work runs again
-                new world.AskForHelp(() => help.describe(name), { logout, safe: () => !help.in_emergency() }),
+                new world.AskForHelp(() => help.describe(named ? name : null), { logout, safe: () => !help.in_emergency() }),
                 new ActionNode(() => {
                     help.reset()
                     return Status.FAILURE
