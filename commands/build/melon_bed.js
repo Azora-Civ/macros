@@ -9,7 +9,7 @@ module.exports = {
     usage: [["<long_dir> <short_dir> [length=20] [seed=melon_seeds] [chest=true]",
         "the bed runs <length> blocks <long_dir>, its strips follow each other <short_dir>; chest: a supply "
         + "chest one block back from the start, restocked from whenever it passes by"]],
-    needs: "dirt, planks of any wood (or logs to craft them), the seeds and a hoe",
+    needs: "dirt (rooted, coarse or grass blocks too, mixed is fine), planks of any wood (or logs to craft them), the seeds and a hoe",
 
     /** @param {(args?: (builder: CommandBuilder) => CommandBuilder) => void} with_args */
     register(with_args) {
