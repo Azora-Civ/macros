@@ -49,12 +49,12 @@ module.exports = function build_crop_layer(row_dir, col_dir, { width, depth, see
     const FENCES = ["oak", "spruce", "birch", "jungle", "acacia", "dark_oak", "pale_oak", "mangrove", "cherry", "bamboo",
         "crimson", "warped", "nether_brick"].map(kind => `${kind}_fence`)
     const dirt = item.tillable // "dirt" here means any of these
-    const trapdoor = item("_trapdoor")
-    const carpet = item("_carpet")
-    const wall = wall_kind === "fence" ? item.any(...FENCES) : item("_wall")
-    const seeds = item(seed).exact()
+    const trapdoor = item("_trapdoor").plain()
+    const carpet = item("_carpet").plain()
+    const wall = (wall_kind === "fence" ? item.any(...FENCES) : item("_wall")).plain()
+    const seeds = item(seed).exact().plain()
     const hoe = item.tools.hoe
-    const stone = item("stone").exact()
+    const stone = item("stone").exact().plain()
     const HOE_SLOT = 0
     const DIRT_SLOT = 1
     const TRAPDOOR_SLOT = 2

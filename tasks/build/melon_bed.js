@@ -32,11 +32,11 @@
 module.exports = function build_melon_bed(long_dir, short_dir, { length = 20, seed = "melon_seeds", chest = true } = {}) {
     const dirt = item.tillable // "dirt" here means any of these
     // any wood: planks of one kind, or logs (stripped too) crafted into them
-    const plank = item("_planks")
-    const log = item("_log")
-    const seeds = item(seed).exact()
+    const plank = item("_planks").plain()
+    const log = item("_log").plain()
+    const seeds = item(seed).exact().plain()
     const hoe = item.tools.hoe
-    const stone = item("stone").exact()
+    const stone = item("stone").exact().plain()
     const back = direction.back(long_dir)
     const last = length - 1 // the far end, along
     const HOE_SLOT = 0

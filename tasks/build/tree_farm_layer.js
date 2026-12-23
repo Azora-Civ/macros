@@ -43,11 +43,11 @@
 module.exports = function build_tree_farm_layer(row_dir, col_dir, {
     rows = 5, cols = 5, row_offset = 5, col_offset = 5, big = false, chest = true,
 } = {}) {
-    const dirt = item.any("dirt", "moss_block") // what the trees stand on: either will do
-    const pane = item("glass_pane")
-    const stone = item("stone").exact()
-    const glass = item("glass").exact()
-    const plain_pane = item("glass_pane").exact() // the one glass crafts into
+    const dirt = item.any("dirt", "moss_block").plain() // what the trees stand on: either will do
+    const pane = item("glass_pane").plain()
+    const stone = item("stone").exact().plain()
+    const glass = item("glass").exact().plain()
+    const plain_pane = item("glass_pane").exact().plain() // the one glass crafts into
     const PANES_PER_CRAFT = 16 // from 6 glass
     const GLASS_PER_CRAFT = 6
     const size = big ? 2 : 1 // of a tree's dirt, each way

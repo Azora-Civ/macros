@@ -39,12 +39,12 @@
  */
 module.exports = function build_water_catchment(along, push, { length = 3, chest = true } = {}) {
     // any wood: planks of any kind, or logs (stripped too) crafted into them
-    const plank = item("_planks")
-    const log = item("_log")
-    const trapdoor = item("_trapdoor")
-    const fence_gate = item("_fence_gate")
-    const ice = item("packed_ice").exact()
-    const stone = item("stone").exact()
+    const plank = item("_planks").plain()
+    const log = item("_log").plain()
+    const trapdoor = item("_trapdoor").plain()
+    const fence_gate = item("_fence_gate").plain()
+    const ice = item("packed_ice").exact().plain()
+    const stone = item("stone").exact().plain()
     const water = item("water_bucket")
     const bucket = item("bucket").exact()
     const back = direction.back(along)

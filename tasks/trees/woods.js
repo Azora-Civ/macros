@@ -60,9 +60,9 @@ function round_square(corner) {
     })
 }
 
-/** An item, uncompacted and unnamed. */
+/** A plain item (uncompacted, unnamed). */
 function plain(id) {
-    return item(id).compacted(false).named(false)
+    return item(id).plain()
 }
 
 /** The woods that aren't a straight trunk, by name: what they change (see the top). */
