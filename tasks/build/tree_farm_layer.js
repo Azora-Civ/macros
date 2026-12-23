@@ -12,7 +12,7 @@
  * across there. With `big`, each tree gets 2x2 dirt: its spot and the cells towards `row_dir` and
  * `col_dir` (trunk: [row_dir, col_dir] in the farm).
  *
- * First it prints what it needs to chat, shows the outline (the dirt, and with `chest` the spot
+ * First it shows what it needs on the HUD panel, and the outline (the dirt, and with `chest` the spot
  * for a supply chest: one block back from the start, against `col_dir`, at foot height) and
  * pauses: resume to build. At the end it walks back to the start.
  *
@@ -231,17 +231,19 @@ module.exports = function build_tree_farm_layer(row_dir, col_dir, {
     /** The inventory slots `sum` takes, in full stacks. */
     const stacks = (sum) => Math.ceil(sum.panes / STACK) + Math.ceil(sum.dirt / STACK) + Math.ceil((sum.panes + sum.dirt) / STACK)
 
-    function print_requirements() {
+    /** What the whole build needs, as lines for the HUD panel. */
+    function requirements() {
         const all = needs_of(steps)
         const width = cols * col_offset + size
         const depth = (rows - 1) * row_offset + size
-        logger.info(`§6Build Requirements §7(${rows} x ${cols} trees, ${width} x ${depth} blocks)§6:`)
-        logger.info(`§eGlass panes: §f${item.amount(all.panes)}`
-            + (chest ? ` §7(or glass in the chest: ${GLASS_PER_CRAFT} make ${PANES_PER_CRAFT} at the crafting table)` : ""))
-        logger.info(`§eDirt or moss blocks: §f${item.amount(all.dirt)}`)
-        logger.info(`§eStone (for /ctf): §f${item.amount(all.panes + all.dirt)}`)
-        const slots = stacks(all)
-        if (slots > 30) logger.info(`§7That's ${slots} stacks: ${chest ? "it restocks from the supply chest as it goes" : "more than it can carry at once"}.`)
+        const glass_needed = Math.ceil(all.panes / PANES_PER_CRAFT) * GLASS_PER_CRAFT
+        return [
+            `§6Build Requirements §7(${rows} x ${cols} trees, ${width} x ${depth} blocks)§6:`,
+            `§eGlass panes: §f${item.stacks(all.panes)}`
+                + (chest ? ` §7(or glass: ${item.stacks(glass_needed)})` : ""),
+            `§eDirt or moss blocks: §f${item.stacks(all.dirt)}`,
+            `§eStone (for /ctf): §f${item.stacks(all.panes + all.dirt)}`,
+        ]
     }
 
     /** What it will build: its bounding box, each tree's dirt, and the chest. */
@@ -391,10 +393,9 @@ module.exports = function build_tree_farm_layer(row_dir, col_dir, {
     return new SequenceNode(
         new move.Here(),
         new ActionNode(() => { state.start = vec.player().floor().with({ y: vec.feet_y() }) }),
-        new ActionNode(print_requirements),
-        new ui.Confirm(plan, "§eThe tree farm layer goes in the yellow box, the dirt or moss in the brown ones."
+        new ui.Confirm(plan, () => [...requirements(), "§eThe tree farm layer goes in the yellow box, the dirt or moss in the brown ones."
             + `${chest ? " The supply chest goes in the green box, a crafting table (for glass into panes) may go in the orange one." : ""}`
-            + "\n§ePress the key to build, hold it to cancel."),
+            + "\n§ePress the key to build, hold it to cancel."].join("\n")),
         tasks.job("Tree farm layer", work, { announce: false }),
     )
 }

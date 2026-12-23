@@ -6,7 +6,7 @@ const args = require("../_args.js")
 module.exports = {
     help: "Builds one layer of a crop farm: a full floor of farmland, tilled and planted, with skylights (a trapdoor with a "
         + "carpet on it) spread through it, and a raised back wall. Stand on the layer's start (its lodestone). "
-        + "Prints what it needs, shows the outline and pauses first.",
+        + "Shows what it needs and the outline, and pauses first.",
     usage: [["<row_dir> <col_dir> <width> <depth> <seed> [wall_kind=wall] [chest=true]",
         "the floor runs <width> blocks <row_dir> from the start and <depth> blocks <col_dir>, the start's row included; "
         + "wall_kind: wall or fence, for the back wall; "

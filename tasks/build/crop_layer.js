@@ -16,7 +16,7 @@
  * knight's move and a bit apart (every 13th block of a row, each row 8 further), so that every block is
  * at most 2 steps from one. Only along the edges, where that one would be outside, some are 3 or 4.
  *
- * First it prints what it needs to chat, shows the outline (and, with `chest`, the spot for a
+ * First it shows what it needs on the HUD panel, and the outline (and, with `chest`, the spot for a
  * supply chest: one block back from the start, against `row_dir`, at foot height) and pauses:
  * resume to build. At the end it walks back to the start.
  *
@@ -302,7 +302,7 @@ module.exports = function build_crop_layer(row_dir, col_dir, { width, depth, see
 
     // ---- What it needs ----
 
-    /** What it uses: the item, its name in chat, and whether it's placed (a stone each, for /ctf). */
+    /** What it uses: the item, its name on the panel, and whether it's placed (a stone each, for /ctf). */
     const MATERIALS = {
         dirt: { item: dirt, name: "Dirt (or rooted, coarse, grass)", placed: true },
         trapdoors: { item: trapdoor, name: "Trapdoors", placed: true },
@@ -327,12 +327,12 @@ module.exports = function build_crop_layer(row_dir, col_dir, { width, depth, see
     /** The inventory slots `sum` takes, in full stacks. */
     const stacks = (sum) => Object.values(sum).reduce((slots, amount) => slots + Math.ceil(amount / STACK), 0)
 
-    function print_requirements() {
+    /** What the whole build needs, as lines for the HUD panel. */
+    function requirements() {
         const all = needs_of(steps)
-        logger.info(`§6Build Requirements §7(${width} x ${depth} blocks)§6:`)
-        for (const key in all) logger.info(`§e${MATERIALS[key].name}: §f${item.amount(all[key])}`)
-        const slots = stacks(all)
-        if (slots > 30) logger.info(`§7That's ${slots} stacks: ${chest ? "it restocks from the supply chest as it goes" : "more than it can carry at once"}.`)
+        const lines = [`§6Build Requirements §7(${width} x ${depth} blocks)§6:`]
+        for (const key in all) lines.push(`§e${MATERIALS[key].name}: §f${key === "hoe" ? all[key] : item.stacks(all[key])}`)
+        return lines
     }
 
     /** What it will build: the floor, the skylights, the back wall, and the chest. */
@@ -441,10 +441,9 @@ module.exports = function build_crop_layer(row_dir, col_dir, { width, depth, see
     return new SequenceNode(
         new move.Here(),
         new ActionNode(() => { state.start = vec.player().floor().with({ y: vec.feet_y() }) }),
-        new ActionNode(print_requirements),
-        new ui.Confirm(plan, "§eThe crop layer goes in the yellow box, the trapdoors in the blue ones, the back wall in the gray ones."
+        new ui.Confirm(plan, () => [...requirements(), "§eThe crop layer goes in the yellow box, the trapdoors in the blue ones, the back wall in the gray ones."
             + `${chest ? " The supply chest goes in the green box." : ""}`
-            + "\n§ePress the key to build, hold it to cancel."),
+            + "\n§ePress the key to build, hold it to cancel."].join("\n")),
         tasks.job("Crop layer", work, { announce: false }),
     )
 }

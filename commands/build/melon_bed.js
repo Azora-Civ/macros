@@ -5,7 +5,7 @@ const args = require("../_args.js")
 
 module.exports = {
     help: "Builds a melon bed: 4 strips, the outer two dirt with stems, the middle two planks. "
-        + "Stand on its first block (dirt), a corner. Prints what it needs, shows the outline and pauses first.",
+        + "Stand on its first block (dirt), a corner. Shows what it needs and the outline, and pauses first.",
     usage: [["<long_dir> <short_dir> [length=20] [seed=melon_seeds] [chest=true]",
         "the bed runs <length> blocks <long_dir>, its strips follow each other <short_dir>; chest: a supply "
         + "chest one block back from the start, restocked from whenever it passes by"]],

@@ -8,7 +8,7 @@
  * Across the bed, from the start's strip (0) to the far one (3): dirt with stems, planks, planks,
  * dirt with stems.
  *
- * First it prints what it needs to chat, shows the outline (and, with `chest`, the spot for a
+ * First it shows what it needs on the HUD panel, and the outline (and, with `chest`, the spot for a
  * supply chest: one block back from the start, against `long_dir`, at foot height) and pauses:
  * resume to build.
  *
@@ -161,14 +161,17 @@ module.exports = function build_melon_bed(long_dir, short_dir, { length = 20, se
         return sum
     }
 
-    function print_requirements() {
+    /** What the whole build needs, as lines for the HUD panel. */
+    function requirements() {
         const all = needs_from(0, false)
-        logger.info(`§6Build Requirements §7(4 x ${length} blocks)§6:`)
-        logger.info(`§eDirt (or rooted, coarse, grass): §f${item.amount(all.dirt)}`)
-        logger.info(`§eLogs of any wood: §f${item.amount(Math.ceil(all.planks / 4))} §7(crafted into ${all.planks} planks; planks do too)`)
-        logger.info(`§e${seed[0].toUpperCase() + seed.slice(1).replace(/_/g, " ")}: §f${item.amount(all.seeds)}`)
-        logger.info(`§eHoe: §f${all.hoe}`)
-        logger.info(`§eStone (for /ctf): §f${item.amount(all.stone)}`)
+        return [
+            `§6Build Requirements §7(4 x ${length} blocks)§6:`,
+            `§eDirt (or rooted, coarse, grass): §f${item.stacks(all.dirt)}`,
+            `§eLogs of any wood: §f${item.stacks(Math.ceil(all.planks / 4))} §7(or planks: ${item.stacks(all.planks)})`,
+            `§e${seed[0].toUpperCase() + seed.slice(1).replace(/_/g, " ")}: §f${item.stacks(all.seeds)}`,
+            `§eHoe: §f${all.hoe}`,
+            `§eStone (for /ctf): §f${item.stacks(all.stone)}`,
+        ]
     }
 
     /** What it will build: its bounding box, the strips it plants, and the chest. */
@@ -287,10 +290,9 @@ module.exports = function build_melon_bed(long_dir, short_dir, { length = 20, se
     return new SequenceNode(
         new move.Here(),
         new ActionNode(() => { state.start = vec.player().floor().with({ y: floor_y() }) }),
-        new ActionNode(print_requirements),
-        new ui.Confirm(plan, "§eThe melon bed goes in the yellow box, the stems in the brown ones."
+        new ui.Confirm(plan, () => [...requirements(), "§eThe melon bed goes in the yellow box, the stems in the brown ones."
             + `${chest ? " The supply chest goes in the green box." : ""}`
-            + "\n§ePress the key to build, hold it to cancel."),
+            + "\n§ePress the key to build, hold it to cancel."].join("\n")),
         tasks.job("Melon bed", work, { announce: false }),
     )
 }

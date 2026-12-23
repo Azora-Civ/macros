@@ -10,7 +10,7 @@
  * under the stream (7). A 2 high plank wall closes both ends. On 7, a trapdoor bed holds the water,
  * between fence gate railings on 5 and 8.
  *
- * First it prints what it needs to chat, shows the outline (and, with `chest`, the spot for a
+ * First it shows what it needs on the HUD panel, and the outline (and, with `chest`, the spot for a
  * supply chest: one block back from the start, against `along`, at foot height) and pauses:
  * resume to build.
  *
@@ -73,24 +73,19 @@ module.exports = function build_water_catchment(along, push, { length = 3, chest
 
     const planks = (n) => new inventory.Craft(plank, { until: n, stack: true })
 
-    /** What it uses for the whole build, as [description, count]. */
+    /** What the whole build needs, as lines for the HUD panel. */
     function requirements() {
         const all = needs_from(0, false)
         return [
-            [`logs of any wood (crafted into ${item.amount(all.planks)} planks; planks do too)`, Math.ceil(all.planks / 4)],
-            ["packed_ice", all.ice],
-            ["trapdoors", all.trapdoors],
-            ["fence_gates", all.gates],
-            ["stone (for /ctf)", all.stone],
-            ["water_bucket", all.water],
-            ["axe", all.axe],
+            "§6Build Requirements:",
+            `§eLogs of any wood: §f${item.stacks(Math.ceil(all.planks / 4))} §7(or planks: ${item.stacks(all.planks)})`,
+            `§ePacked ice: §f${item.stacks(all.ice)}`,
+            `§eTrapdoors: §f${item.stacks(all.trapdoors)}`,
+            `§eFence gates: §f${item.stacks(all.gates)}`,
+            `§eStone (for /ctf): §f${item.stacks(all.stone)}`,
+            `§eWater buckets: §f${all.water}`,
+            `§eAxe: §f${all.axe}`,
         ]
-    }
-
-    function print_requirements() {
-        const name = (id) => id[0].toUpperCase() + id.slice(1).replace(/_/g, " ")
-        logger.info("§6Build Requirements:")
-        for (const [id, count] of requirements()) logger.info(`§e${name(id)}: §f${item.amount(count)}`)
     }
 
     /** The block `a` along, `s` across and `y` up from the start (fractions give points within). */
@@ -562,10 +557,9 @@ module.exports = function build_water_catchment(along, push, { length = 3, chest
     return new SequenceNode(
         new move.Here(),
         new ActionNode(() => { state.start = vec.player().floor().with({ y: vec.feet_y() }) }),
-        new ActionNode(print_requirements),
-        new ui.Confirm(plan, "§eThe water catchment goes in the yellow box, the water pushes items "
+        new ui.Confirm(plan, () => [...requirements(), "§eThe water catchment goes in the yellow box, the water pushes items "
             + `along the blue arrow.${chest ? " The supply chest goes in the green box." : ""}`
-            + "\n§ePress the key to build, hold it to cancel."),
+            + "\n§ePress the key to build, hold it to cancel."].join("\n")),
         // bypass left as it is: breaking the walkway may need it
         tasks.job("Water catchment", work, { announce: false, bypass: null, named: false }),
     )

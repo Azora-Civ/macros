@@ -6,7 +6,7 @@ const args = require("../_args.js")
 module.exports = {
     help: "Builds a water catchment: a 9 wide floor that catches falling items, with water pushing them "
         + "over one edge. Stand on its first block, the corner on the edge items leave from. "
-        + "Prints what it needs, shows the outline and pauses first.",
+        + "Shows what it needs and the outline, and pauses first.",
     usage: [["<along> <push> [length=3] [chest=true]",
         "the floor runs <length> blocks <along>, the water pushes items <push>; chest: a supply chest "
         + "one block back from the start, restocked from whenever it passes by"]],
