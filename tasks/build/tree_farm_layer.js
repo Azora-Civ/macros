@@ -357,7 +357,7 @@ module.exports = function build_tree_farm_layer(row_dir, col_dir, {
         }
         const at = `${p.a} along, ${p.s} across, ${p.y} up`
         const done = steps.slice(0, state.step).reverse().find(step => step.fits(p))
-        help.failed("tree_farm_layer", done
+        help.failed(null, done
             ? `at ${at}, ${done.name}, which is done; expected ${steps[state.step].name}`
             : `at ${at}, nowhere to go on with ${steps[state.step].name} from`)
         return Status.FAILURE

@@ -243,7 +243,7 @@ module.exports = function build_melon_bed(long_dir, short_dir, { length = 20, se
         const p = where()
         const part = parts[state.step]
         if (!part.fits(p)) {
-            help.failed("melon_bed", `at ${p.a} along, ${p.s} across, ${p.y} up, nowhere to go on with ${part.name} from`)
+            help.failed(null, `at ${p.a} along, ${p.s} across, ${p.y} up, nowhere to go on with ${part.name} from`)
             return Status.FAILURE
         }
         chosen = new SequenceNode(...part.rest(p), new ActionNode(() => { state.step++ }))

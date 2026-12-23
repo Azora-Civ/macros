@@ -407,7 +407,7 @@ module.exports = function build_crop_layer(row_dir, col_dir, { width, depth, see
         const leave = way_out(step, p)
         const nodes = in_middle(step, p) ? step.rest(p) : leave && [...leave, ...step.all()]
         if (!nodes) {
-            help.failed("crop_layer", `at ${p.s} along the front, ${p.c} out, ${p.y.toFixed(1)} up: `
+            help.failed(null, `at ${p.s} along the front, ${p.c} out, ${p.y.toFixed(1)} up: `
                 + `can't go on with ${step.name} from there; stand on the start`)
             return Status.FAILURE
         }
