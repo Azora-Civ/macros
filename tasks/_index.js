@@ -23,6 +23,7 @@ const xp_up = require("./tools/xp_up")
 const enchant_all = require("./tools/enchant_all")
 // mining
 const debris_tunnel = require("./mining/debris_tunnel")
+const quarry = require("./mining/quarry")
 // building
 const build_box = require("./build/box")
 const build_tree_farm_layer = require("./build/tree_farm_layer")
@@ -47,6 +48,7 @@ globalThis.tasks = {
     enchant_all,
     walk,
     debris_tunnel,
+    quarry,
     build_box,
     build_tree_farm_layer,
     build_melon_bed,

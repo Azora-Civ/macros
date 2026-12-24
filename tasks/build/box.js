@@ -57,26 +57,17 @@ module.exports = function build_box(forward_dir, right_dir, { forward, up, right
 
     // ---- The layers: each a path of cells, every one beside the one before ----
 
-    /** 0 .. n - 1, or back when starting from the far end. */
-    const span = (n, from) => Array.from({ length: n }, (_, i) => from === 0 ? i : n - 1 - i)
-
-    /** A full layer from `corner`: back and forth, in rows along the longest side. */
-    function full(corner) {
-        const along_forward = forward >= right
-        const rows = along_forward ? span(right, corner.r) : span(forward, corner.f)
-        const row = along_forward ? span(forward, corner.f) : span(right, corner.r)
-        return rows.flatMap((across, i) => (i % 2 === 0 ? row : [...row].reverse())
-            .map(along => along_forward ? { f: along, r: across } : { f: across, r: along }))
-    }
+    /** 0 .. n - 1 */
+    const span = (n) => Array.from({ length: n }, (_, i) => i)
 
     /** Only the sides, round from `corner` and back onto it. */
     function ring(corner) {
         const [f, r] = [forward - 1, right - 1]
         const round = [
-            ...span(f, 0).map(i => ({ f: i, r: 0 })),
-            ...span(r, 0).map(i => ({ f, r: i })),
-            ...span(f, 0).map(i => ({ f: f - i, r })),
-            ...span(r, 0).map(i => ({ f: 0, r: r - i })),
+            ...span(f).map(i => ({ f: i, r: 0 })),
+            ...span(r).map(i => ({ f, r: i })),
+            ...span(f).map(i => ({ f: f - i, r })),
+            ...span(r).map(i => ({ f: 0, r: r - i })),
         ]
         const first = round.findIndex(p => same(p, corner))
         return [...round.slice(first), ...round.slice(0, first), corner]
@@ -91,7 +82,7 @@ module.exports = function build_box(forward_dir, right_dir, { forward, up, right
     /** The path of each layer; it begins above the end of the one below. Always a corner. */
     const paths = []
     for (let y = 0, corner = { f: 0, r: 0 }; y < up; y++) {
-        const path = is_full(y) ? full(corner) : ring(corner)
+        const path = is_full(y) ? direction.snake(forward, right, corner) : ring(corner)
         paths.push(path)
         corner = path[path.length - 1]
     }
