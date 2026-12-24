@@ -9,6 +9,7 @@ const Files = Java.type("java.nio.file.Files")
 const config = require("../lib/config.js")
 const { write_atomic } = config
 
+// (run.js has no room for a comment about it: it has to fit in one Discord message, 2000 characters with the code fence)
 const is_run_script = text => text.includes("function update_from_source(")
 
 /**

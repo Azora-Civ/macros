@@ -39,7 +39,7 @@ module.exports = [
             beta: "the latest beta: newer, with fixes and features sooner, but less tested",
             debug: "beta, plus developer mode (debug messages and drawing; a dev checkout runs its own files). HIGHLY DISRECOMMENDED",
         },
-        default: "release", // keep in step with chosen_version() in run.js
+        default: "release", // run.js takes anything but beta and debug as release
     },
     {
         name: "do_discord_pings",
