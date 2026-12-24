@@ -34,7 +34,8 @@ const COMMANDS = {
     // tools: XP and enchanting
     "level_up": "tools/level_up",
     "enchant": "tools/enchant",
-    // building farms
+    // building
+    "build box": "build/box",
     "build tree_farm_layer": "build/tree_farm_layer",
     "build melon_bed": "build/melon_bed",
     "build crop_layer": "build/crop_layer",

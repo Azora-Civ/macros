@@ -42,6 +42,7 @@ declare const tasks: {
     xp_up: typeof import("../tasks/tools/xp_up")
     enchant_all: typeof import("../tasks/tools/enchant_all")
     walk: typeof import("../tasks/jobs/walk")
+    build_box: typeof import("../tasks/build/box")
     build_tree_farm_layer: typeof import("../tasks/build/tree_farm_layer")
     build_melon_bed: typeof import("../tasks/build/melon_bed")
     build_crop_layer: typeof import("../tasks/build/crop_layer")
