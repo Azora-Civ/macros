@@ -26,6 +26,7 @@ declare const progress: typeof import("../lib/progress")
 declare const ui: typeof import("../lib/ui")
 declare const help: typeof import("../lib/help")
 declare const build: typeof import("../lib/build")
+declare const debris: typeof import("../lib/debris")
 
 // tasks: tasks/_index.js
 declare const tasks: {
@@ -42,6 +43,7 @@ declare const tasks: {
     xp_up: typeof import("../tasks/tools/xp_up")
     enchant_all: typeof import("../tasks/tools/enchant_all")
     walk: typeof import("../tasks/jobs/walk")
+    debris_tunnel: typeof import("../tasks/mining/debris_tunnel")
     build_box: typeof import("../tasks/build/box")
     build_tree_farm_layer: typeof import("../tasks/build/tree_farm_layer")
     build_melon_bed: typeof import("../tasks/build/melon_bed")

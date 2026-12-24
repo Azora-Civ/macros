@@ -34,6 +34,9 @@ const COMMANDS = {
     // tools: XP and enchanting
     "level_up": "tools/level_up",
     "enchant": "tools/enchant",
+    // ancient debris
+    "debris dig": "debris/dig",
+    "debris show": "debris/show",
     // building
     "build box": "build/box",
     "build tree_farm_layer": "build/tree_farm_layer",

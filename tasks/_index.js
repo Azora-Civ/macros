@@ -21,6 +21,8 @@ const withdraw = require("./storage/withdraw")
 // XP and enchanting
 const xp_up = require("./tools/xp_up")
 const enchant_all = require("./tools/enchant_all")
+// mining
+const debris_tunnel = require("./mining/debris_tunnel")
 // building
 const build_box = require("./build/box")
 const build_tree_farm_layer = require("./build/tree_farm_layer")
@@ -44,6 +46,7 @@ globalThis.tasks = {
     xp_up,
     enchant_all,
     walk,
+    debris_tunnel,
     build_box,
     build_tree_farm_layer,
     build_melon_bed,
