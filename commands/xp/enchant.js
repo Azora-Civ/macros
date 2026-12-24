@@ -1,5 +1,5 @@
 /*
- * /bot enchant   look at an enchanting table, holding a tool: enchants every unenchanted tool
+ * /bot xp enchant   look at an enchanting table, holding a tool: enchants every unenchanted tool
  *                of that kind in your inventory, paying with emeralds (and lapis)
  */
 module.exports = {

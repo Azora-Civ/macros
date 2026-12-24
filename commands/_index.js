@@ -1,11 +1,11 @@
 /*
  * The /bot commands. Each entry in COMMANDS is one command: its name (words separated by spaces,
- * "build tree_farm_layer" is /bot build tree_farm_layer) and its file, in a folder by what it does. Copy
+ * "build box" is /bot build box) and its file, in a folder per group ("general" without one). Copy
  * template.js to add one.
  *
  * A command module:
  *   help                  what it does, shown by /bot help <name>; its first sentence is shown
- *                         in the list of commands (/bot help)
+ *                         in the lists of commands (/bot help, /bot help <group>)
  *   usage                 optional; the ways to call it, a line each: "<args>" or
  *                         ["<args>", "what that does"] ("" for /bot <name> alone)
  *   needs                 optional; what to carry, e.g. "dirt and glass panes"
@@ -22,31 +22,37 @@
  */
 const ROOT = "bot"
 
+/** The groups: a command whose first word is one of these is listed under it in /bot help. */
+const GROUPS = {
+    farm: "Finds farms and runs several in one go.",
+    dig: "Digs quarries and tunnels.",
+    build: "Builds boxes and parts of farms.",
+    xp: "Spends emeralds on XP and enchanting.",
+    group: "NameLayer groups.",
+}
+
 /** Command name -> file (without .js). */
 const COMMANDS = {
-    // running and watching jobs
-    "start": "jobs/start",
-    "farms": "jobs/farms",
-    "status": "jobs/status",
-    "layered": "jobs/layered",
-    // settings
-    "config": "settings/config",
-    // tools: XP and enchanting
-    "level_up": "tools/level_up",
-    "enchant": "tools/enchant",
-    // mining
-    "quarry": "mining/quarry",
-    // ancient debris
-    "debris dig": "debris/dig",
-    "debris show": "debris/show",
-    // building
+    "start": "general/start",
+    "config": "general/config",
+
+    "farm list": "farm/list",
+    "farm layered": "farm/layered",
+
+    "dig quarry": "dig/quarry",
+    "dig debris": "dig/debris",
+    "dig debris show": "dig/debris_show",
+
     "build box": "build/box",
-    "build tree_farm_layer": "build/tree_farm_layer",
-    "build melon_bed": "build/melon_bed",
+    "build tree_layer": "build/tree_layer",
     "build crop_layer": "build/crop_layer",
+    "build melon_bed": "build/melon_bed",
     "build water_catchment": "build/water_catchment",
-    // NameLayer groups
-    "membership_check": "groups/membership_check",
+
+    "xp level": "xp/level",
+    "xp enchant": "xp/enchant",
+
+    "group export": "group/export",
 }
 
 const manager = Chat.getCommandManager()
@@ -71,12 +77,29 @@ function describe(cmd) {
     if (cmd.needs) Chat.log(`§8  Needs ${cmd.needs}.`)
 }
 
-/** /bot help: how to use the bot, then the commands with what each does. */
+/** The commands in a group. */
+function in_group(cmds, group) {
+    return cmds.filter(cmd => cmd.name.startsWith(group + " "))
+}
+
+/** /bot help: how to use the bot, then the commands without a group, then the groups; a line each. */
 function overview(cmds) {
     Chat.log("§6[bot] Azora bot§7: press the script key at a farm to run it, press again to pause, "
         + "hold it for a second to stop.")
-    for (const cmd of cmds) Chat.log(`§e  ${cmd.name}§7: ${summary(cmd)}`)
-    Chat.log(`§8  More on one with /${ROOT} help <command>`)
+    for (const cmd of cmds)
+        if (!(cmd.name.split(" ")[0] in GROUPS)) Chat.log(`§e  ${cmd.name}§7: ${summary(cmd)}`)
+    for (const group in GROUPS) {
+        const names = in_group(cmds, group).map(cmd => cmd.name.slice(group.length + 1))
+        Chat.log(`§e  ${group}§7: §f${names.join(", ")}`)
+    }
+    Chat.log(`§8  More with /${ROOT} help <group> or /${ROOT} help <command>`)
+}
+
+/** /bot help <group>: its commands with what each does. */
+function describe_group(cmds, group) {
+    Chat.log(`§6[bot] §e${group}§7: ${GROUPS[group]}`)
+    for (const cmd of in_group(cmds, group)) Chat.log(`§e  ${cmd.name}§7: ${summary(cmd)}`)
+    Chat.log(`§8  More on one with /${ROOT} help ${group} <command>`)
 }
 
 function run(cmd, ctx) {
@@ -120,6 +143,12 @@ module.exports = {
 
             at("help " + cmd.name)
                 .executes(JavaWrapper.methodToJava(() => describe(cmd)))
+                .or(1)
+        }
+
+        for (const group in GROUPS) {
+            at("help " + group)
+                .executes(JavaWrapper.methodToJava(() => describe_group(cmds, group)))
                 .or(1)
         }
 

@@ -1,5 +1,5 @@
 /*
- * /bot build tree_farm_layer <row_dir> <col_dir> [rows] [cols] [row_offset] [col_offset] [big] [chest]
+ * /bot build tree_layer <row_dir> <col_dir> [rows] [cols] [row_offset] [col_offset] [big] [chest]
  */
 const args = require("../_args.js")
 

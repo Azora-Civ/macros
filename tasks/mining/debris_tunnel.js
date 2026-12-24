@@ -2,7 +2,7 @@
  * Digs a tunnel for ancient debris, until it's out of pickaxes. On CivMC breaking netherrack sometimes
  * makes debris spawn close by ("You sense debris nearby"), so what counts is breaking a lot of it: from
  * every block of the tunnel it clears all it can reach, straight up, down and to both sides. It doesn't
- * mine the debris: it saves where it was found (lib/debris.js), for /bot debris show.
+ * mine the debris: it saves where it was found (lib/debris.js), for /bot dig debris show.
  *
  *   tasks.debris_tunnel(NORTH)
  *

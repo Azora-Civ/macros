@@ -2,7 +2,7 @@
  * A farm: copy this file into the folder of its location (savanna, badlands, ...; a new one for a
  * new place), fill it in, and add it to _index.js.
  *
- *   name   shown in chat and on the HUD, and used by /bot farm <name>
+ *   name   shown in chat and on the HUD, and used by /bot start <name>
  *   area   where the farm is: pressing the key in (or near) it starts this farm
  *   tree   builds a fresh tree for each run (built in the service, when the run starts): only
  *          the work. It runs in the common frame (tasks.job): staying joined, announcing,

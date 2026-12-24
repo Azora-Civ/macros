@@ -1,5 +1,5 @@
 /*
- * A command: copy this file into the folder for what it does (jobs, tools, build, ...), rename it,
+ * A command: copy this file into the folder for what it does (farm, dig, build, ...), rename it,
  * and add it to COMMANDS in _index.js with its name. See there for the details.
  */
 module.exports = {

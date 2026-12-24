@@ -1,5 +1,5 @@
 /*
- * /bot quarry <forward> <right> [bottom] [junk]
+ * /bot dig quarry <forward> <right> [bottom] [junk]
  */
 const args = require("../_args.js")
 

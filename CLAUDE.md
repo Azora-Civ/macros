@@ -73,15 +73,15 @@ as-is) and starts `main.js`.
   `mining` (break times, `Mine`: one block for a given time, `MineTimed`: along a ray while each block breaks in a time window), `pick` (pick-block sampling, clearing rays of a block), `menu`,
   `inventory`, `item`, `citadel`, `world`, `progress` (`progress.set(done, total, task)`,
   nesting by node depth), `ui` (HUD lines, debug boxes), `debris` (where debris was found: saved by
-  `/bot debris dig`, drawn by `/bot debris show`, which isn't a job but a Tick listener).
-- **Commands** (`commands/`): one file per `/bot <name>` command, in a folder by what it
-  does (`jobs`, `tools`, `build`, ...), listed in `_index.js` as name → file;
+  `/bot dig debris`, drawn by `/bot dig debris show`, which isn't a job but a Tick listener).
+- **Commands** (`commands/`): one file per `/bot <name>` command, in a folder per group by what it
+  does (`farm`, `dig`, `build`, `xp`, ...; `general` without a group), listed in `_index.js` as name → file, with `GROUPS`;
   `run(arg)` returning a node runs it as a job. **Farms** (`farms/`, a folder per location: `savanna`,
   `badlands`, `dark_forest`, ...): `{ name, area, tree }`;
   `farms.build` runs the tree inside `tasks.job` (stay joined, announce started/finished, eat,
   health/stuck guards, ask for help via `help.describe`, log out), so a tree is only the work.
   Farms in layers (lodestone elevators) are made with `farms/layered.js` (`layer(start)` written
-  once); `/bot layered <mask>` runs several. Building helpers (bridge, pillar, place) are in `lib/build.js`.
+  once); `/bot farm layered <mask>` runs several. Building helpers (bridge, pillar, place) are in `lib/build.js`.
   **Tasks** (`tasks/`): parameterised behaviours farms build on, in a folder by what they do
   (`jobs`, `storage`, `tools`, `mining`, `build`, `trees`, `crops`), listed in `_index.js` and
   `types/Global.d.ts`. Each of `commands/`, `farms/`, `tasks/` has a `template.js`.

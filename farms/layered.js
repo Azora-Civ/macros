@@ -10,7 +10,7 @@
  *   })
  *
  * Pressing the key on one of the lodestones runs that layer (announced as "Badlands Oak L3").
- * /bot layered <mask> runs several, riding the elevator in between (commands/jobs/layered.js).
+ * /bot farm layered <mask> runs several, riding the elevator in between (commands/farm/layered.js).
  * Other fields (announce, logout, ...) are passed on like for any farm.
  */
 module.exports = function layered({ name, base, spacing, layers, layer, ...options }) {

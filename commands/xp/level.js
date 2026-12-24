@@ -1,6 +1,6 @@
 /*
- * /bot level_up           up to the level the held tool needs to be repaired
- * /bot level_up <level>   up to that level
+ * /bot xp level           up to the level the held tool needs to be repaired
+ * /bot xp level <level>   up to that level
  */
 module.exports = {
     help: "Uses emeralds to get to an XP level.",

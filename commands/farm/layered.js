@@ -1,5 +1,5 @@
 /*
- * /bot layered <mask>   one letter per elevator stop, from the one you stand on upwards:
+ * /bot farm layered <mask>   one letter per elevator stop, from the one you stand on upwards:
  *                       x = run the farm at that stop, o = ride on (y/n too, x3 = xxx).
  *                       A stop without a farm is skipped with a warning. Afterwards it rides
  *                       back down to where you started.

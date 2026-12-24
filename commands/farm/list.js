@@ -1,10 +1,9 @@
 /*
- * /bot farms          the closest farms: "<name> (<blocks> <direction>)"
- * /bot farms <name>   run a farm from anywhere (it has to be able to get there itself)
+ * /bot farm list   the closest farms: "<name> (<blocks> <direction>)"
  */
 const farms = require("../../farms/_index.js")
 
-/** How many farms /bot farms lists. */
+/** How many farms it lists. */
 const SHOWN = 3
 
 /** The middle of the block of `box` closest to `pos`. */
@@ -13,23 +12,9 @@ function closest_block(box, pos) {
 }
 
 module.exports = {
-    help: "Lists the closest farms, or runs one wherever you are.",
-    usage: [["", "lists the closest farms"], ["<name>", "runs that farm"]],
+    help: "Lists the closest farms.",
 
-    /** @param {(args?: (builder: CommandBuilder) => CommandBuilder) => void} with_args */
-    register(with_args) {
-        with_args()
-        with_args(b => b.greedyStringArg("name").suggestMatching(...farms.list.map(farm => farm.name)))
-    },
-
-    run(arg) {
-        const name = arg("name")
-        if (name !== null) {
-            const farm = farms.named(String(name))
-            if (!farm) throw new Error(`no farm called '${name}'`)
-            return farms.build(farm)
-        }
-
+    run() {
         if (farms.list.length === 0) return Chat.log("[bot] No farms yet: see farms/template.js.")
         if (!Player.getPlayer()) return Chat.log(`[bot] Farms: ${farms.list.map(farm => farm.name).join(", ")}`)
         const here = vec.player()

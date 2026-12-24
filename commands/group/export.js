@@ -1,5 +1,5 @@
 /*
- * /bot membership_check   exports NameLayer memberships through the clipboard
+ * /bot group export   exports NameLayer memberships through the clipboard
  *
  * The clipboard holds a deflated, Base64 encoded "/search:name1 name2 ..." (a list of NameLayer
  * groups). For each group it sends /nllm <group> and collects the "<player> (<rank>)" lines the
