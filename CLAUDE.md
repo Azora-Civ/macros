@@ -13,8 +13,12 @@ Releases: pushing to `main` (a release) or `beta` (a prerelease, `v1.2.0-beta.1`
 users with the `version` setting on `beta` or `debug`) runs `.github/workflows/release.yml`, which zips the runtime files,
 minifies every `.js` except `run.js` with terser (top-level names are NOT mangled, because scripts
 share globals), and fails on `node --check`. `run.js` is what users paste into jsMacros: it
-self-updates from the latest GitHub release (a dev checkout, where `main.js` sits next to it, runs
-as-is) and starts `main.js`.
+gets the updater from Azora's Discord bot (`macros/updater.js` in the `discord-bot` repo; a copy is kept
+for when the API is off) and runs it. The updater signs in (it says a code in a CivMC group, which
+Kira relays to Discord), installs the newest release in `config/jsMacros/.azora/bot/<version>/` and
+starts its `main.js`. With `version` on `debug`, a dev checkout (`main.js` next to `run.js`) runs
+as-is. A release replaces users' `run.js` with the new one (`core/update_run.js`), so a broken one
+can't be fixed by a next release: keep it small (it must fit in a Discord message) and test it well.
 
 ## Hard rules
 
@@ -88,5 +92,5 @@ as-is) and starts `main.js`.
   Trees: `tree_farm` walks a layer's grid (`trees/snake_grid.js`) and asks `trees/woods.js`
   what each wood needs; `tree_basic` chops one tree (`chop_straight`, `chop_acacia`,
   `chop_dark_oak`), replants it and drops the wood.
-- **Config**: definitions in `core/config.js`, values in `config/jsMacros/azora_data/config.json`
+- **Config**: definitions in `core/config.js`, values in `config/jsMacros/.azora/config.json`
   via `lib/config.js`; set in-game with `/bot config`. Developer mode is `config.debug()` (`version` = `debug`).

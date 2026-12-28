@@ -1,38 +1,45 @@
-// Azora's bot, by borito185: https://github.com/Azora-Civ/macros
-// Runs any Azoran farm. See /bot help
-const { Files, Paths } = java.nio.file
-const path = p => Paths.get(p).toAbsolutePath().normalize()
-const read = p => Files.exists(p) ? String(Files.readString(p)) : ""
-const open = u => new java.net.URL(u).openStream()
-const json = u => JSON.parse(new java.util.Scanner(open(u)).useDelimiter("\\A").next())
-const remove = f => { f.listFiles()?.forEach(remove); f.delete() }
-const rank = t => t.replace(/\d+/g, n => n.padStart(9, "0")) + (t.includes("-") ? "" : "~")
+// Azora's bot, by borito185. Runs any Azoran farm. See /bot help
+const API = "https://azora-api.spicon.dev"
 
-let version, dir = path(context.getCtx().getFile().getParent())
-try { version = JSON.parse(read(path("config/jsMacros/azora_data/config.json"))).values.version } catch {}
-const dev = version === "debug" && Files.exists(dir.resolve("core/update_run.js"))
-if (!dev) dir = path("config/jsMacros/cache/azora")
+const { Files, Paths } = java.nio.file
+const path = p => Paths.get(p).toAbsolutePath()
+const setting = dir => { try { return JSON.parse(String(Files.readString(path(`config/jsMacros/${dir}/config.json`)))).values.version } catch {} }
+const version = setting(".azora") ?? setting("azora_data")
+
+const here = path(context.getCtx().getFile().getParent())
+const updater = path("config/jsMacros/.azora/updater.js")
+const old = path("config/jsMacros/cache/azora/main.js")
 
 function update_from_source(url) {
-    const { tag_name: tag, assets } = /beta|debug/.test(version)
-        ? json(url).sort((a, b) => rank(a.tag_name) < rank(b.tag_name) ? 1 : -1)[0]
-        : json(url + "/latest")
-    if (read(dir.resolve("version.txt")).trim() === tag) return
-    Chat.log(`[azora] Updating to ${tag}...`)
-    const zip = open(assets.find(a => a.name === "bot.zip").browser_download_url).readAllBytes()
-    remove(dir.toFile())
-    const files = new java.util.zip.ZipInputStream(new java.io.ByteArrayInputStream(zip))
-    for (let f; f = files.getNextEntry();) {
-        const to = dir.resolve(f.getName()).normalize()
-        if (f.isDirectory() || !to.startsWith(dir)) continue
-        Files.createDirectories(to.getParent())
-        Files.copy(files, to)
-    }
-    Files.writeString(dir.resolve("version.txt"), tag)
+    const connection = new java.net.URL(url).openConnection()
+    connection.setConnectTimeout(5000)
+    connection.setReadTimeout(5000)
+    connection.setRequestProperty("User-Agent", "azora-macros")
+    const code = String(new java.util.Scanner(connection.getInputStream(), "UTF-8").useDelimiter("\\A").next())
+    if (!code.trim().endsWith("// end of updater")) throw Error("incomplete answer")
+    Files.createDirectories(updater.getParent())
+    Files.writeString(updater, code)
+    require(`${updater}`).update(API)
 }
 
-try {
-    if (!dev && !GlobalVars.getBoolean("running:azora_bot"))
-        update_from_source("https://api.github.com/repos/Azora-Civ/macros/releases")
-} catch (e) { Chat.log(`§e[azora] Couldn't update: ${e.message}`) }
-require(`${dir.resolve("main.js")}`)
+function start() {
+    const running = GlobalVars.getBoolean("running:azora_bot")
+    // one press at a time
+    const locks = java.lang.System.getProperties(), since = locks.putIfAbsent("azora", Date.now())
+    if (since) {
+        if (Date.now() - since > 120000) locks.remove("azora")
+        return Chat.log("[azora] Still updating...")
+    }
+    try {
+        if (!running) update_from_source(API + "/v1/updater.js")
+    } catch (e) {
+        Chat.log(`§e[azora] Couldn't update: ${e.message}`)
+    } finally {
+        locks.remove("azora")
+    }
+    if (Files.exists(updater)) require(`${updater}`).start(running)
+    else if (Files.exists(old)) require(`${old}`)
+}
+
+if (version === "debug" && Files.exists(here.resolve("core/update_run.js"))) require(`${here.resolve("main.js")}`)
+else start()

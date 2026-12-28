@@ -21,13 +21,24 @@ jobs:
         with:
           node-version: 22
 
+      # A run.js without the API's address would replace everyone's, and then never update again.
+      # It has to fit in one Discord message: 2000 characters, 10 of which are the code fence (```js).
+      - name: Check run.js
+        run: |
+          if grep -q 'macros\.example\.com' run.js; then
+            echo "::error file=run.js::Fill in the address of the API first."; exit 1
+          fi
+          if [ "$(LC_ALL=C.UTF-8 wc -m < run.js)" -gt 1990 ]; then
+            echo "::error file=run.js::Too long to paste in a Discord message."; exit 1
+          fi
+
       # Minified + max compression, to keep the download small. Only files the bot needs at runtime.
       - name: Create release ZIP
         run: |
           build="$RUNNER_TEMP/bot"
           mkdir -p "$build"
           git ls-files -z -- . \
-            ':!.github' ':!old' ':!types' ':!.releaserc.json' ':!.gitignore' ':!README.md' ':!jsconfig.json' \
+            ':!.github' ':!old' ':!types' ':!.releaserc.json' ':!.gitignore' ':!README.md' ':!CLAUDE.md' ':!jsconfig.json' \
             | xargs -0 cp --parents -t "$build"
           cd "$build"
 
