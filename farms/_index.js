@@ -20,6 +20,7 @@ module.exports = {
         require("./savanna/melon"),
         require("./dark_forest/jungle"),
         require("./dark_forest/dark_oak"),
+        require("./nf/spruce"),
         ...require("./other/bleeze"),
     ],
 
