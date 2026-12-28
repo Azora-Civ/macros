@@ -1,11 +1,13 @@
 /*
- * Not a farm: makes one. A layered farm is the same work on `layers` floors, `spacing` blocks
+ * Not a farm: makes one. A layered farm is the same work on several floors, `spacing` blocks
  * apart, linked by lodestone elevators. `base` is where you stand on the bottom layer's lodestone
  * (the block above it). Each layer's work is built by `layer(start, index)`, so it's written once.
+ * How many layers there are isn't set anywhere: every `spacing` blocks up from `base` counts as
+ * one, so layers built on top later work without a change here.
  *
  *   module.exports = layered({
  *       name: "Badlands Oak",
- *       base: vec(9557, 98, 2152), spacing: 9, layers: 9,
+ *       base: vec(9557, 98, 2152), spacing: 9,
  *       layer: (start) => tasks.tree_farm(start, { wood: "oak", ... }),
  *   })
  *
@@ -13,7 +15,11 @@
  * /bot farm layered <mask> runs several, riding the elevator in between (commands/farm/layered.js).
  * Other fields (announce, logout, ...) are passed on like for any farm.
  */
-module.exports = function layered({ name, base, spacing, layers, layer, ...options }) {
+
+/** The highest block of the world: a farm's layers can go up to there. */
+const WORLD_TOP = 319
+
+module.exports = function layered({ name, base, spacing, layer, ...options }) {
     base = vec.from(base)
 
     const farm = {
@@ -21,8 +27,7 @@ module.exports = function layered({ name, base, spacing, layers, layer, ...optio
         name,
         base,
         spacing,
-        layers,
-        area: vec.box(base, base.add(vec(0, spacing * (layers - 1), 0))),
+        area: vec.box(base, base.with({ y: WORLD_TOP })),
 
         /** Where you stand on layer `index` (0 = bottom). */
         start(index) {
@@ -34,8 +39,8 @@ module.exports = function layered({ name, base, spacing, layers, layer, ...optio
             const pos = vec.player().floor()
             const dy = pos.y - base.y
             const index = dy / spacing
-            if (pos.x !== base.x || pos.z !== base.z || !Number.isInteger(index) || index < 0 || index >= layers)
-                throw new Error(`Stand on one of the lodestones of ${name} (${base} and up)`)
+            if (pos.x !== base.x || pos.z !== base.z || !Number.isInteger(index) || index < 0)
+                throw new Error(`Stand on one of the lodestones of ${name} (${base}, and every ${spacing} blocks up)`)
             return index
         },
 

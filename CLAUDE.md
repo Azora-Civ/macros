@@ -85,7 +85,7 @@ can't be fixed by a next release: keep it small (it must fit in a Discord messag
   `farms.build` runs the tree inside `tasks.job` (stay joined, announce started/finished, eat,
   health/stuck guards, ask for help via `help.describe`, log out), so a tree is only the work.
   Farms in layers (lodestone elevators) are made with `farms/layered.js` (`layer(start)` written
-  once); `/bot farm layered <mask>` runs several. Building helpers (bridge, pillar, place) are in `lib/build.js`.
+  once, not how many layers there are); `/bot farm layered <mask>` runs several. Building helpers (bridge, pillar, place) are in `lib/build.js`.
   **Tasks** (`tasks/`): parameterised behaviours farms build on, in a folder by what they do
   (`jobs`, `storage`, `tools`, `mining`, `build`, `trees`, `crops`), listed in `_index.js` and
   `types/Global.d.ts`. Each of `commands/`, `farms/`, `tasks/` has a `template.js`.

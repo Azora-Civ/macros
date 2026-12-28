@@ -8,7 +8,6 @@ module.exports = layered({
     name: "DF Dark Oak",
     base: vec(8934, 103, 1408),
     spacing: 11,
-    layers: 3,
     layer: (start) => tasks.tree_farm(start, {
         wood: "dark_oak", trunk: [EAST, SOUTH],
         rows: 10, row_offset: 8, row_dir: EAST,
