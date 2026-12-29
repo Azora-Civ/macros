@@ -46,6 +46,7 @@ const COMMANDS = {
     "build box": "build/box",
     "build tree_layer": "build/tree_layer",
     "build crop_layer": "build/crop_layer",
+    "build berry_layer": "build/berry_layer",
     "build melon_bed": "build/melon_bed",
     "build water_catchment": "build/water_catchment",
 

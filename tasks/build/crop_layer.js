@@ -50,13 +50,10 @@
  * @param {{ width: number, depth: number, seed: string, wall_kind?: "wall" | "fence", chest?: boolean }} options
  */
 module.exports = function build_crop_layer(row_dir, col_dir, { width, depth, seed, wall_kind = "wall", chest = true }) {
-    /** Listed, as "_fence" would also match fence gates. */
-    const FENCES = ["oak", "spruce", "birch", "jungle", "acacia", "dark_oak", "pale_oak", "mangrove", "cherry", "bamboo",
-        "crimson", "warped", "nether_brick"].map(kind => `${kind}_fence`)
     const dirt = item.tillable // "dirt" here means any of these
     const trapdoor = item("_trapdoor").plain()
     const carpet = item("_carpet").plain()
-    const wall = (wall_kind === "fence" ? item.any(...FENCES) : item("_wall")).plain()
+    const wall = wall_kind === "fence" ? item.fence : item("_wall").plain()
     const plank = item("_planks").plain()
     const seeds = item(seed).exact().plain()
     const hoe = item.tools.hoe
@@ -273,7 +270,7 @@ module.exports = function build_crop_layer(row_dir, col_dir, { width, depth, see
         ]
         const column = (height) => [
             new move.To(center(cell(0, -1)), { eps: 0.08 }),
-            new build.Pillar(height, wall, { slot: WALL_SLOT }),
+            new build.Pillar(height, wall, { slot: WALL_SLOT, post: wall_kind === "fence" }),
             ...row(0),
         ]
         return {
