@@ -7,13 +7,14 @@
  *
  * First it shows the outline and what's carried, and pauses: resume to dig.
  *
- * Each layer goes back and forth, sneaking, two blocks at a time (step):
+ * Each layer goes back and forth and ends beside where it began (direction.loop); the next one goes the same
+ * way back. Sneaking, two blocks at a time (step):
  *   - it can't walk on, and stands before the next block: something's there, so it mines
  *   - it can't walk on, and hangs over the edge: a hole, which it bridges
  * Near the end of a row it only mines while it can't walk on, and stops as soon as it can: what it hits
  * next is outside the quarry.
  *
- * Down to the next layer (descend), in the corner where the layer ended. There may be a cave or lava
+ * Down to the next layer (descend), in the last block of the layer (the "corner"). There may be a cave or lava
  * below, so from the block beside it, it digs that corner's floor away and drops gravel or sand in until
  * no more fits: then it stands on something all the way down. It walks onto that, and digs down through it.
  *
@@ -52,6 +53,8 @@ module.exports = function quarry(forward_dir, right_dir, { forward, right, botto
     const KEEP_STACKS = 2
     /** With fewer free slots than this it throws the junk away. */
     const MIN_FREE_SLOTS = 3
+    /** How many blocks away a thrown item lands, about. */
+    const THROW_FAR = 3
     /** Eats below this: sooner than the job would, which could be while it hangs over an edge. */
     const EAT_BELOW = 14
 
@@ -102,16 +105,10 @@ module.exports = function quarry(forward_dir, right_dir, { forward, right, botto
     const floor_of = (layer) => Math.max(bottom, state.start.y - LAYER_HEIGHT * layer)
     const layers = () => Math.ceil((state.start.y - bottom) / LAYER_HEIGHT) + 1
 
-    /** The path of each layer: it begins where the one above ended, always a corner. */
-    const paths = []
-    function path_of(layer) {
-        while (paths.length <= layer) {
-            const corner = paths.length === 0 ? { f: 0, r: 0 } : last_of(last_of(paths))
-            // the same few again and again
-            paths.push(paths.find(path => same(path[0], corner)) ?? direction.snake(forward, right, corner))
-        }
-        return paths[layer]
-    }
+    /** The path of each layer: it begins where the one above ended, so they go there and back in turns. */
+    const there = direction.loop(forward, right)
+    const back = [...there].reverse()
+    const path_of = (layer) => layer % 2 === 0 ? there : back
 
     /** The middle of a cell, at the feet in `layer`. */
     const center = ({ f, r }, layer = state.layer) => direction.cell(state.start, [forward_dir, right_dir], f, r)
@@ -206,6 +203,28 @@ module.exports = function quarry(forward_dir, right_dir, { forward, right, botto
 
     const free_slots = () => inventory.slots("main", "hotbar").filter(slot => inventory.open().getSlot(slot).isEmpty()).length
 
+    /**
+     * Where to throw things away: over what's dug already in this layer, to where it comes near again as late as
+     * possible (or it would pick them up).
+     */
+    function throw_dir() {
+        const path = path_of(state.layer)
+        const here = path[state.at]
+        let best = { dir: forward_dir, after: -1, far: 0 }
+        for (const [f, r] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+            /** The cell it lands in, `far` away: against the first block that isn't dug yet. */
+            const cell = (far) => ({ f: here.f + f * far, r: here.r + r * far })
+            let far = 0
+            while (far < THROW_FAR && path.slice(0, state.at).some(p => same(p, cell(far + 1)))) far++
+            if (far === 0) continue
+            const lands = cell(far)
+            const near = path.findIndex((p, i) => i > state.at && Math.abs(p.f - lands.f) <= 1 && Math.abs(p.r - lands.r) <= 1)
+            const after = near < 0 ? Infinity : near
+            if (after > best.after || (after === best.after && far > best.far)) best = { dir: dir_of(here, lands), after, far }
+        }
+        return best.dir
+    }
+
     /** Between blocks, standing in the middle of one: a torch, throwing the junk away, eating. */
     function* upkeep() {
         const path = path_of(state.layer)
@@ -216,9 +235,7 @@ module.exports = function quarry(forward_dir, right_dir, { forward, right, botto
             if (!(yield* did(mining.settled(pos, new build.Place(torch, TORCH_SLOT, pos))))) return Status.FAILURE
         }
         if (drop_junk && free_slots() < MIN_FREE_SLOTS) {
-            // to where the layer began: it doesn't come there again soon
-            const away = direction.from_vec(center(path[0]).sub(vec.player()))
-            if (!(yield* did(new look.Towards(away, 0, new SequenceNode(
+            if (!(yield* did(new look.Towards(throw_dir(), 0, new SequenceNode(
                 new wait.Ticks(look.AIM_TICKS + 1),
                 new inventory.DropStacksBut(junk, KEEP_STACKS, ["main", "hotbar"]),
                 new inventory.DropStacksBut(falling, KEEP_STACKS, ["main", "hotbar"]),
