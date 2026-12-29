@@ -84,7 +84,7 @@ module.exports = function quarry(forward_dir, right_dir, { forward, right, botto
      * No more fits for this long since the last one: it's full. Not sooner: with lag the last one floats
      * for a while before it falls, which looks just like full, and stepping on it then is a fall.
      */
-    const SETTLE_TICKS = 80
+    const SETTLE_TICKS = 40
     const OPEN_TRIES = 3
     const LAND_TICKS = 8
 
