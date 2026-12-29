@@ -17,6 +17,7 @@ const walk = require("./jobs/walk")
 const watch_for = require("./jobs/watch_for")
 // chests
 const deposit = require("./storage/deposit")
+const deposit_wall = require("./storage/deposit_wall")
 const withdraw = require("./storage/withdraw")
 // XP and enchanting
 const xp_up = require("./tools/xp_up")
@@ -41,6 +42,7 @@ const plant_square = require("./crops/plant_square")
 
 globalThis.tasks = {
     deposit,
+    deposit_wall,
     withdraw,
     job,
     watch_for,

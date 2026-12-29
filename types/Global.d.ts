@@ -31,6 +31,7 @@ declare const debris: typeof import("../lib/debris")
 // tasks: tasks/_index.js
 declare const tasks: {
     deposit: typeof import("../tasks/storage/deposit")
+    deposit_wall: typeof import("../tasks/storage/deposit_wall")
     tree_farm: typeof import("../tasks/trees/tree_farm")
     tree_basic: typeof import("../tasks/trees/tree_basic")
     chop_straight: typeof import("../tasks/trees/chop_straight")
