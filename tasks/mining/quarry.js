@@ -29,12 +29,17 @@
  *
  * @param {number} forward_dir
  * @param {number} right_dir at right angles to `forward_dir`
- * @param {{ forward: number, right: number, bottom: number, tool?: "pickaxe" | "shovel", enchant?: "fortune" | "silk_touch", drop_junk?: boolean, chests?: boolean }} options
+ * @param {{ forward: number, right: number, bottom: number, tool?: "pickaxe" | "shovel", enchant?: "fortune" | "silk_touch", drop_junk?: boolean, chests?: boolean,
+ *   spot?: { start: InstanceType<typeof vec.Vec> | null, top: number | null }, on_confirm?: () => void }} options
  *   enchant: tools with this go first (default silk_touch);
  *   drop_junk: throw the junk away when the inventory fills up (default true);
- *   chests: store what it digs in chests (default false: it asks for help when the inventory is full)
+ *   chests: store what it digs in chests (default false: it asks for help when the inventory is full);
+ *   spot: where it is, kept by the caller to plan another quarry in the same place: `start` the corner (feet height;
+ *   null: where the player stands when it starts), `top` how far above it the chests are drawn;
+ *   on_confirm: called when it starts digging
  */
-module.exports = function quarry(forward_dir, right_dir, { forward, right, bottom, tool: kind = "pickaxe", enchant = "silk_touch", drop_junk = true, chests = false }) {
+module.exports = function quarry(forward_dir, right_dir, { forward, right, bottom, tool: kind = "pickaxe", enchant = "silk_touch", drop_junk = true, chests = false,
+    spot = { start: null, top: null }, on_confirm = () => {} }) {
     // the enchantment asked for first, then the most Efficiency, the best material, and the most worn
     const tool = item(`_${kind}`).compacted(false).durability(10)
         .prefer(item.by.enchant(enchant), item.by.enchant("efficiency"), item.by.tier, item.by.durability.lowest)
@@ -713,32 +718,32 @@ module.exports = function quarry(forward_dir, right_dir, { forward, right, botto
         if (inventory.count(junk) === 0) lines.push("§cNo stone or cobblestone to fill the first holes with")
         lines.push(drop_junk ? `§cThrows away stone, dirt, gravel and such, but for ${KEEP_STACKS} stacks` : "§eThrows nothing away",
             ...(chests ? [] : ["§eAsks for help when the inventory is full"]),
-            "§eIt digs out the yellow outline.", "§ePress the key to dig, hold it to cancel.")
+            "§eIt digs out the yellow outline. Wrong size? Run the command again.", "§ePress the key to dig, hold it to cancel.")
         return lines.join("\n")
     }
 
     /** Only for the drawing: how far above the start the floor at the chests is, at the lowest until you stand there. */
     const LOWEST_TOP = 4
-    let drawn_top = LOWEST_TOP
+    const drawn_top = () => spot.top ?? LOWEST_TOP
     /** The height you're at, and since when (ms). */
     let standing = { y: NaN, since: 0 }
 
-    /** While you look at the drawing: gives drawn_top, after setting it to where you stand if that's where the lodestone or the floor at the chests goes. */
+    /** While you look at the drawing: gives how high they are, after setting it to where you stand if that's where the lodestone or the floor at the chests goes. */
     function follow_top() {
-        if (!Player.getPlayer()) return drawn_top
+        if (!Player.getPlayer()) return drawn_top()
         const { y } = vec.player()
         if (y !== standing.y) standing = { y, since: Time.time() }
         // (not while you jump or fall by)
-        if (Time.time() - standing.since < STAND_MS) return drawn_top
+        if (Time.time() - standing.since < STAND_MS) return drawn_top()
         const { f, r } = player_cell()
         const top = vec.feet_y() - state.start.y
-        if (top >= LOWEST_TOP && (same({ f, r }, START) || (f === -1 && r >= 0 && r < right))) drawn_top = top
-        return drawn_top
+        if (top >= LOWEST_TOP && (same({ f, r }, START) || (f === -1 && r >= 0 && r < right))) spot.top = top
+        return drawn_top()
     }
 
     /** Where the lodestone and the chests go. */
     function storage_boxes() {
-        const up = (cell, y) => center(cell, 0).add(vec(0, drawn_top + y, 0))
+        const up = (cell, y) => center(cell, 0).add(vec(0, drawn_top() + y, 0))
         return [
             { box: vec.box(up(START, -1)), color: 0xAA00FF },
             { box: vec.box(up({ f: -2, r: 0 }, 0), up({ f: -2, r: right - 1 }, 2)), color: 0x3F76E4 },
@@ -752,10 +757,19 @@ module.exports = function quarry(forward_dir, right_dir, { forward, right, botto
     return new SequenceNode(
         new move.Here(),
         new ActionNode(() => {
-            state.start = vec.player().floor().with({ y: vec.feet_y() })
-            note_carried()
+            spot.start ??= vec.player().floor().with({ y: vec.feet_y() })
+            state.start = spot.start
         }),
-        new ui.Confirm(plan, checks, { follow: chests ? follow_top : null }),
+        new ActionNode(function* confirm() {
+            const node = new ui.Confirm(plan, checks, { follow: chests ? follow_top : null })
+            for (;;) {
+                if (!(yield* did(node))) return Status.FAILURE
+                if (find()) break
+                logger.info(`§c[bot] Go back to the corner first: ${stand_at()}`)
+            }
+            note_carried()
+            on_confirm()
+        }),
         tasks.job("Quarry", work, { announce: false }),
     )
 }
