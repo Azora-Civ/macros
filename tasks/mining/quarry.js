@@ -7,14 +7,14 @@
  *
  * First it shows the outline and what's carried, and pauses: resume to dig.
  *
- * Each layer goes back and forth and ends beside where it began (direction.loop); the next one goes the same
- * way back. Sneaking, two blocks at a time (step):
+ * Each layer goes back and forth, ends beside the start block (direction.loop) and goes back onto that. Sneaking,
+ * two blocks at a time (step):
  *   - it can't walk on, and stands before the next block: something's there, so it mines
  *   - it can't walk on, and hangs over the edge: a hole, which it bridges
  * Near the end of a row it only mines while it can't walk on, and stops as soon as it can: what it hits
  * next is outside the quarry.
  *
- * Down to the next layer (descend), in the last block of the layer (the "corner"). There may be a cave or lava
+ * Down to the next layer (descend), always at the start block (the "corner"). There may be a cave or lava
  * below, so from the block beside it, it digs that corner's floor away and drops gravel or sand in until
  * no more fits: then it stands on something all the way down. It walks onto that, and digs down through it.
  *
@@ -123,7 +123,7 @@ module.exports = function quarry(forward_dir, right_dir, { forward, right, botto
      * `at`: how far along its path it got; `floor`: the lowest its feet should be now.
      *
      * For the chests: `trip`: while it's on its way to them or back, how far it is (`had`: how many lodestones it had before placing one); `emptied`: the last layer it went
-     * up at the end of; `opened`: cells it dug before their turn, to get to the start block; `top`: the height of the
+     * up at the end of; `top`: the height of the
      * floor up there; `carried`: how many of each item (id) it had at the start.
      */
     const state = {
@@ -131,8 +131,6 @@ module.exports = function quarry(forward_dir, right_dir, { forward, right, botto
         /** @type {{ stored: boolean, had: number | null, beside: { f: number, r: number } | null } | null} */
         trip: null,
         emptied: -1,
-        /** @type {{ f: number, r: number }[]} */
-        opened: [],
         /** @type {number | null} */
         top: null,
         /** @type {Map<string, number>} */
@@ -147,10 +145,13 @@ module.exports = function quarry(forward_dir, right_dir, { forward, right, botto
     const floor_of = (layer) => Math.max(bottom, state.start.y - LAYER_HEIGHT * layer)
     const layers = () => Math.ceil((state.start.y - bottom) / LAYER_HEIGHT) + 1
 
-    /** The path of each layer: it begins where the one above ended, so they go there and back in turns. */
-    const there = direction.loop(forward, right)
-    const back = [...there].reverse()
-    const path_of = (layer) => layer % 2 === 0 ? there : back
+    const START = { f: 0, r: 0 }
+    /** The path of each layer: all its cells, then over the ones dug already back to the start block, where it goes down. */
+    const path = direction.loop(forward, right)
+    while (!same(last_of(path), START)) {
+        const { f, r } = last_of(path)
+        path.push({ f: f - Math.sign(f), r: r - Math.sign(r) }) // (the loop ends in line with it)
+    }
 
     /** The middle of a cell, at the feet in `layer`. */
     const center = ({ f, r }, layer = state.layer) => direction.cell(state.start, [forward_dir, right_dir], f, r)
@@ -171,12 +172,11 @@ module.exports = function quarry(forward_dir, right_dir, { forward, right, botto
         const y = vec.feet_y()
 
         for (let layer = state.layer; layer < layers(); layer++) {
-            const path = path_of(layer)
             if (y === floor_of(layer)) {
+                // where it was: it comes by some cells twice, and may hang over the edge of the next one, with nothing below it
+                if (layer === state.layer && path.slice(state.at, state.at + 2).some(p => same(p, cell))) return { layer, at: state.at }
                 const at = path.findIndex(p => same(p, cell))
-                if (at < 0) return null
-                // it may hang over the edge of the next one, with nothing below it
-                return { layer, at: layer === state.layer && at === state.at + 1 ? state.at : at }
+                return at < 0 ? null : { layer, at }
             }
             // on its way down to the next layer
             if (y < floor_of(layer) && layer + 1 < layers() && y > floor_of(layer + 1))
@@ -263,7 +263,6 @@ module.exports = function quarry(forward_dir, right_dir, { forward, right, botto
      * possible (or it would pick them up).
      */
     function throw_dir() {
-        const path = path_of(state.layer)
         const here = path[state.at]
         let best = { dir: forward_dir, after: -1, far: 0 }
         for (const [f, r] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
@@ -291,10 +290,9 @@ module.exports = function quarry(forward_dir, right_dir, { forward, right, botto
 
     /** Between blocks, standing in the middle of one: a torch, throwing the junk away, storing, eating. */
     function* upkeep() {
-        const path = path_of(state.layer)
         const { f, r } = path[state.at]
-        // (not where it goes down)
-        if (f % TORCH_EVERY === 0 && r % TORCH_EVERY === 0 && state.at < path.length - 1 && inventory.count(torch) > 0) {
+        // (not where it goes down, nor where it comes by again)
+        if (path.findIndex(p => same(p, path[state.at])) === state.at && f % TORCH_EVERY === 0 && r % TORCH_EVERY === 0 && inventory.count(torch) > 0) {
             const pos = center(path[state.at])
             if (!(yield* did(mining.settled(pos, new build.Place(torch, TORCH_SLOT, pos))))) return Status.FAILURE
         }
@@ -311,14 +309,13 @@ module.exports = function quarry(forward_dir, right_dir, { forward, right, botto
 
     // ---- Up to the chests and back ----
 
-    const START = { f: 0, r: 0 }
     const last_layer = () => state.layer + 1 >= layers()
     /** Whether it's up at the chests: down here it's never higher than on its lodestone in the first layer. */
     const on_top = () => vec.player().y > state.start.y + 2
     const on_lodestone = () => same(player_cell(), START) && vec.feet_y() === floor_of(state.layer) + 1
 
     /** The cells of this layer it can walk in. */
-    const dug = () => [...path_of(state.layer).slice(0, state.at + 1), ...state.opened]
+    const dug = () => path.slice(0, state.at + 1)
 
     /** The shortest way over `cells` from one to another, both included; null when there's none. */
     function route(from, to, cells) {
@@ -355,24 +352,6 @@ module.exports = function quarry(forward_dir, right_dir, { forward, right, botto
         return true
     }
 
-    /** Digs to the start block, from where this layer began: it does that one last. Whether it got there. */
-    function* open_start() {
-        const from = path_of(state.layer)[0]
-        const line = [from]
-        while (!same(last_of(line), START)) {
-            const { f, r } = last_of(line)
-            line.push({ f: f - Math.sign(f), r: r - Math.sign(r) }) // (they're in one line)
-        }
-        const cells = dug()
-        let at = line.filter(cell => cells.some(c => same(c, cell))).length - 1
-        if (!(yield* walk(line[at]))) return false
-        for (; at < line.length - 1; at++) {
-            if (!(yield* advance(line, at))) return false
-            state.opened.push(line[at + 1])
-        }
-        return true
-    }
-
     /** Whether its lodestone is on the start block. */
     const placed = () => state.trip.had !== null && inventory.count(lodestone) < state.trip.had
 
@@ -398,7 +377,6 @@ module.exports = function quarry(forward_dir, right_dir, { forward, right, botto
     /** Up to the chests, from anywhere in the layer. */
     function* ride_up() {
         if (!on_lodestone()) {
-            if (!dug().some(cell => same(cell, START)) && !(yield* open_start())) return Status.FAILURE
             state.trip.beside ??= last_of(dug().filter(({ f, r }) => f + r === 1))
             if (!(yield* walk(state.trip.beside))) return Status.FAILURE
             if (!placed() && (yield* run_node(sneaking(new ActionNode(place_lodestone)))) === Status.FAILURE) return Status.FAILURE
@@ -490,7 +468,6 @@ module.exports = function quarry(forward_dir, right_dir, { forward, right, botto
      * where the player is.
      */
     function* trip() {
-        const path = path_of(state.layer)
         const at_end = state.at === path.length - 1
         if (!state.trip) {
             if (drop_junk && !(yield* throw_junk())) return Status.FAILURE
@@ -575,7 +552,7 @@ module.exports = function quarry(forward_dir, right_dir, { forward, right, botto
 
     /** Digs down where it stands, a block at a time, to the next layer. */
     function* dig_down() {
-        const at = center(last_of(path_of(state.layer)))
+        const at = center(last_of(path))
         const max_ticks = max_block_ticks()
         yield* wait.ticks(LAND_TICKS) // after a pause it may still be falling
         while (vec.feet_y() > state.floor) {
@@ -595,7 +572,6 @@ module.exports = function quarry(forward_dir, right_dir, { forward, right, botto
 
     /** Makes the corner safe to dig down in, and stands on it. */
     function* prepare_corner() {
-        const path = path_of(state.layer)
         const corner = center(last_of(path))
         const before = path[path.length - 2]
         const dir = dir_of(before, last_of(path))
@@ -630,7 +606,6 @@ module.exports = function quarry(forward_dir, right_dir, { forward, right, botto
         if (!(yield* did(with_tool(dig_down)))) return Status.FAILURE
         state.layer++
         state.at = 0
-        state.opened = []
     }
 
     // ---- The whole quarry ----
@@ -640,12 +615,11 @@ module.exports = function quarry(forward_dir, right_dir, { forward, right, botto
         if (state.trip) {
             if ((yield* trip()) === Status.FAILURE) return Status.FAILURE
         } else {
-            const at = center(path_of(state.layer)[state.at]).with({ y: vec.feet_y() })
+            const at = center(path[state.at]).with({ y: vec.feet_y() })
             if (!(yield* did(sneaking(new move.To(at, { eps: CENTER_EPS }))))) return Status.FAILURE // it may be at an edge
         }
 
         for (;;) {
-            const path = path_of(state.layer)
             while (state.at < path.length - 1) {
                 if (!(yield* advance(path, state.at))) return Status.FAILURE
                 state.at++
@@ -660,7 +634,7 @@ module.exports = function quarry(forward_dir, right_dir, { forward, right, botto
 
     const fell = () => Player.getPlayer() && vec.player().y < state.floor - 0.5
         ? `fell to y ${vec.feet_y()}; ${stand_at()}` : null
-    const stand_at = () => `stand at ${help.coordinates(center(path_of(state.layer)[state.at]).floor())} to go on`
+    const stand_at = () => `stand at ${help.coordinates(center(path[state.at]).floor())} to go on`
 
     /** Digs on from where the player stands. */
     function* dig() {
@@ -676,7 +650,6 @@ module.exports = function quarry(forward_dir, right_dir, { forward, right, botto
             help.failed(null, stand_at())
             return Status.FAILURE
         }
-        if (found.layer !== state.layer) state.opened = []
         state.trip = null
         state.layer = found.layer
         state.at = found.at
@@ -686,10 +659,9 @@ module.exports = function quarry(forward_dir, right_dir, { forward, right, botto
 
     const on_fire = () => Player.getPlayer()?.isOnFire() ? "on fire" : null
 
-    const area = forward * right
     // after a pause it goes on from where the player is
     const work = new FreshAfterPauseNode(new help.Guard("Danger", on_fire, new ReactiveSequenceNode(
-        new progress.Set(() => state.layer * area + state.at, () => layers() * area, "Block"),
+        new progress.Set(() => state.layer * path.length + state.at, () => layers() * path.length, "Block"),
         new ActionNode(() => {
             ui.line(`§7Layer: §f${state.layer + 1}/${layers()} §7(y ${floor_of(state.layer)})`)
             ui.line(`§7${kind === "shovel" ? "Shovels" : "Pickaxes"} left: §f${inventory.find(tool).length}`)
