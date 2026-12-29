@@ -355,14 +355,18 @@ module.exports = function quarry(forward_dir, right_dir, { forward, right, botto
     /** Whether its lodestone is on the start block. */
     const placed = () => state.trip.had !== null && inventory.count(lodestone) < state.trip.had
 
-    /** From the cell beside it: puts the lodestone on the start block. */
+    /** On the start block: jumps and puts the lodestone under itself. Never sneaking: on it, that would ride down. */
     function* place_lodestone() {
         const pos = center(START)
         state.trip.had = inventory.count(lodestone)
         if (state.trip.had === 0) throw new Error("no lodestone left to ride up to the chests")
         for (let tries = 0; tries < LODESTONE_TRIES; tries++) {
-            if (!(yield* did(mining.settled(pos, new build.Place(lodestone, LODESTONE_SLOT, pos))))) return Status.FAILURE
-            if (yield* wait.until(placed, LODESTONE_TICKS)) return
+            if (!(yield* did(new NestNode(
+                new move.Steer(pos, undefined, { eps: 0.05 }),
+                new build.Pillar(1, lodestone, { slot: LODESTONE_SLOT }),
+            )))) return Status.FAILURE
+            yield* wait.ticks(LAND_TICKS) // the server may take it back
+            if (on_lodestone() && placed()) return
         }
         throw new Error(`Couldn't place the lodestone at ${help.coordinates(pos.floor())}`)
     }
@@ -378,12 +382,16 @@ module.exports = function quarry(forward_dir, right_dir, { forward, right, botto
     function* ride_up() {
         if (!on_lodestone()) {
             state.trip.beside ??= last_of(dug().filter(({ f, r }) => f + r === 1))
-            if (!(yield* walk(state.trip.beside))) return Status.FAILURE
-            if (!placed() && (yield* run_node(sneaking(new ActionNode(place_lodestone)))) === Status.FAILURE) return Status.FAILURE
-            const dir = dir_of(state.trip.beside, START)
-            move.set_origin(center(state.trip.beside))
-            if (!(yield* did(new look.Towards(dir, 0, new build.StepUp(dir))))) return Status.FAILURE
-            yield* wait.ticks(LAND_TICKS)
+            if (!placed()) {
+                if (!(yield* walk(START))) return Status.FAILURE
+                if ((yield* run_node(new ActionNode(place_lodestone))) === Status.FAILURE) return Status.FAILURE
+            } else { // it's there already (stopped halfway): onto it
+                if (!(yield* walk(state.trip.beside))) return Status.FAILURE
+                const dir = dir_of(state.trip.beside, START)
+                move.set_origin(center(state.trip.beside))
+                if (!(yield* did(new look.Towards(dir, 0, new build.StepUp(dir))))) return Status.FAILURE
+                yield* wait.ticks(LAND_TICKS)
+            }
             if (!on_top() && !on_lodestone()) throw new Error(`Couldn't get onto the lodestone at ${help.coordinates(center(START).floor())}`)
         }
         if (!on_top() && !(yield* did(new move.Elevator(1)))) return Status.FAILURE
@@ -645,7 +653,9 @@ module.exports = function quarry(forward_dir, right_dir, { forward, right, botto
         // (sneaking on the lodestone at the chests would ride down)
         if (!(yield* did(state.trip ? new citadel.Off() : sneaking(new citadel.Off())))) return Status.FAILURE
         const found = find()
-        if (state.trip && (found?.layer === state.layer || on_top() || on_lodestone())) {
+        // stopped while stepping off its lodestone, it hangs on the edge: as high, but over the next cell
+        const on_edge = () => placed() && vec.feet_y() === floor_of(state.layer) + 1
+        if (state.trip && (found?.layer === state.layer || on_top() || on_lodestone() || on_edge())) {
             state.floor = floor_of(state.layer)
             return yield* run_node(new help.Guard("NoFall", fell, new ActionNode(dig_on)))
         }
