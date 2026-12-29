@@ -339,7 +339,7 @@ module.exports = function quarry(forward_dir, right_dir, { forward, right, botto
         return null
     }
 
-    /** Walks to a cell over what's dug, sneaking. Around the start block if it can: the lodestone may be there. Whether it got there. */
+    /** Walks to a cell over what's dug, not sneaking: it has been there, so there's a floor. Around the start block if it can: the lodestone may be there. Whether it got there. */
     function* walk(to) {
         const from = player_cell()
         const way = route(from, to, dug().filter(cell => !same(cell, START))) ?? route(from, to, dug())
@@ -347,7 +347,7 @@ module.exports = function quarry(forward_dir, right_dir, { forward, right, botto
         for (let i = 0; i < way.length; i++) {
             // only where it turns
             if (i > 0 && i < way.length - 1 && dir_of(way[i - 1], way[i]) === dir_of(way[i], way[i + 1])) continue
-            if (!(yield* did(sneaking(new move.To(center(way[i]), { eps: CENTER_EPS }))))) return false
+            if (!(yield* did(new move.To(center(way[i]), { eps: CENTER_EPS })))) return false
         }
         return true
     }
@@ -588,8 +588,11 @@ module.exports = function quarry(forward_dir, right_dir, { forward, right, botto
                 new inventory.Holding(tool, TOOL_SLOT),
                 new move.Steer(beside, undefined, { eps: 0.05 }),
                 new look.At(aim),
-                new input.Hold(ATTACK),
-                new wait.Ticks(() => mining.time(2, { hardness: mining.hardness.DEEPSLATE })),
+                new SequenceNode(
+                    // aim first: when it only just sneaks its eyes still go down, and it would hit the floor it stands on
+                    new wait.Ticks(STOP_TICKS),
+                    new input.Hold(ATTACK, new wait.Ticks(() => mining.time(2, { hardness: mining.hardness.DEEPSLATE }))),
+                ),
             )))) return Status.FAILURE
             if (yield* to_edge(center(before), corner, dir)) break
         }
