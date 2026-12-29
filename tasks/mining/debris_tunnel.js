@@ -27,7 +27,7 @@
  */
 module.exports = function debris_tunnel(dir) {
     // Silk Touch can keep debris from spawning. Most Efficiency first, then the most worn
-    const pickaxe = item("_pickaxe").compacted(false).durability(10)
+    const pickaxe = item("_pickaxe").compacted(false).durability(item.RESERVE)
         .where(stack => !stack.getEnchantment("minecraft:silk_touch"), "without Silk Touch")
         .prefer(item.by.enchant("efficiency"), item.by.durability.lowest)
     /** What it digs up: thrown away, but for one stack to fill holes with. */

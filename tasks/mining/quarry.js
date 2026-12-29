@@ -41,7 +41,7 @@
 module.exports = function quarry(forward_dir, right_dir, { forward, right, bottom, tool: kind = "pickaxe", enchant = "silk_touch", drop_junk = true, chests = false,
     spot = { start: null, top: null }, on_confirm = () => {} }) {
     // the enchantment asked for first, then the most Efficiency, the best material, and the most worn
-    const tool = item(`_${kind}`).compacted(false).durability(10)
+    const tool = item(`_${kind}`).compacted(false).durability(item.RESERVE)
         .prefer(item.by.enchant(enchant), item.by.enchant("efficiency"), item.by.tier, item.by.durability.lowest)
     /** What it fills holes with, the first ones first; then any other junk. */
     const FILL_FIRST = [["calcite"], ["stone"], ["granite", "diorite", "andesite"], ["cobblestone"], ["deepslate", "cobbled_deepslate"]]
@@ -57,7 +57,7 @@ module.exports = function quarry(forward_dir, right_dir, { forward, right, botto
 
     const lodestone = item("lodestone").exact().plain()
     /** What it takes its lodestone away with: with anything else it would be gone. */
-    const pickaxe = kind === "pickaxe" ? tool : item("_pickaxe").compacted(false).durability(10)
+    const pickaxe = kind === "pickaxe" ? tool : item("_pickaxe").compacted(false).durability(item.RESERVE)
 
     const TOOL_SLOT = 0
     const JUNK_SLOT = 1
