@@ -66,6 +66,12 @@ module.exports = function quarry(forward_dir, right_dir, { forward, right, botto
     const BLOCKED_TICKS = 3
     /** Not moving for this long over an edge, there's a hole. */
     const HOLE_TICKS = 10
+    /** Going down, not moving for this long over the edge it's at the hole: the floor there was just dug away. */
+    const EDGE_TICKS = 3
+    /** Drops gravel from this far past the middle of its block: over the edge (0.5), but well before it falls off (0.8). */
+    const FILL_FROM = 0.65
+    /** How long it takes to stand still after letting go of the keys. */
+    const STOP_TICKS = 6
     /** How long it mines each block at least before giving up. */
     const MIN_BLOCK_TICKS = 100
     /** With a tool that breaks blocks at once it first clicks, this often and this far apart: holding goes through too many. */
@@ -225,12 +231,18 @@ module.exports = function quarry(forward_dir, right_dir, { forward, right, botto
 
     // ---- Down to the next layer ----
 
-    /** From the cell before the last one: sneaks to the edge of the last one. Whether there's a hole there (else it's on it). */
-    function* to_edge(corner, dir) {
+    /**
+     * From `before`, the cell before the last one: sneaks to the edge of the last one, and lets go as soon as it
+     * hangs there. Whether there's a hole (else it's on it, or something's in the way).
+     */
+    function* to_edge(before, corner, dir) {
+        const ahead = direction.to_vec(dir)
         let last = vec.player()
         let still_since = runner.ticks()
         while (runner.ticks() - still_since < HOLE_TICKS) {
             if (move.reached(corner, CENTER_EPS)) return false
+            const over_edge = vec.player().sub(before).dot(ahead) > OVER_EDGE
+            if (over_edge && runner.ticks() - still_since >= EDGE_TICKS) return true
             look.want({ yaw: dir, pitch: STEP_PITCH })
             move.steer(corner, CENTER_EPS)
             yield
@@ -239,16 +251,25 @@ module.exports = function quarry(forward_dir, right_dir, { forward, right, botto
                 still_since = runner.ticks()
             }
         }
-        return true
+        return false
     }
 
-    /** Hanging over the edge: drops gravel or sand into the hole until no more fits. */
-    function* fill(dir) {
+    /**
+     * At the edge: drops gravel or sand into the hole until no more fits. First a bit back from the edge, and
+     * standing still: a block is solid for a moment before it falls, so sneaking doesn't stop the player from
+     * drifting onto it, and falling with it.
+     */
+    function* fill(before, dir) {
+        const ahead = direction.to_vec(dir)
+        if (!(yield* did(new move.To(before.add(ahead.scale(FILL_FROM)), { eps: 0.03 })))) return Status.FAILURE
+        yield* wait.ticks(STOP_TICKS)
+        // the side of the block it stands on, halfway down
+        const side = before.add(ahead.scale(0.49)).sub(vec(0, 0.5, 0))
         for (let last_placed = runner.ticks(); runner.ticks() - last_placed < SETTLE_TICKS;) {
             if (!(yield* did(new inventory.MoveTo(falling, FALLING_SLOT, { select: true })))) return Status.FAILURE
             const had = inventory.count(falling)
             for (let i = 0; i < FALL_TICKS; i++) {
-                look.want({ yaw: direction.back(dir), pitch: 80 }) // the side of the block it stands on
+                look.want(side)
                 if (i === look.AIM_TICKS) input.want_state(USE, input.ONCE)
                 yield
             }
@@ -299,9 +320,9 @@ module.exports = function quarry(forward_dir, right_dir, { forward, right, botto
                 new input.Hold(ATTACK),
                 new wait.Ticks(() => mining.time(2, { hardness: mining.hardness.DEEPSLATE })),
             )))) return Status.FAILURE
-            if (yield* to_edge(corner, dir)) break
+            if (yield* to_edge(center(before), corner, dir)) break
         }
-        if ((yield* fill(dir)) === Status.FAILURE) return Status.FAILURE
+        if ((yield* fill(center(before), dir)) === Status.FAILURE) return Status.FAILURE
         if (!(yield* did(new move.To(corner, { eps: CENTER_EPS })))) return Status.FAILURE
         state.at = path.length - 1
     }
