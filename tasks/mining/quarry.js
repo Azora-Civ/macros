@@ -108,6 +108,8 @@ module.exports = function quarry(forward_dir, right_dir, { forward, right, botto
     const SPARE_SLOTS = 5
     const ORE_PART = 0.05
     const LODESTONE_TRIES = 3
+    /** At one height for this long (ms), you stand there. */
+    const STAND_MS = 250
     /** How long a placed lodestone gets to leave the inventory, or a mined one to come back. */
     const LODESTONE_TICKS = 40
 
@@ -704,7 +706,7 @@ module.exports = function quarry(forward_dir, right_dir, { forward, right, botto
         if (inventory.count(item.food) === 0) lines.push("§cNo food")
         if (layers() > 1 && inventory.count(falling) < 16) lines.push("§cCarry some gravel or sand: it can't go down without")
         if (chests) {
-            lines.push("§eTakes what it digs up to the chests (blue), with the lodestone above the corner (purple; it may be higher, with the chests)")
+            lines.push("§eTakes what it digs up to the chests (blue), with the lodestone above the corner (purple). Are they higher? Stand on that lodestone, or in front of the chests, and the drawing moves there")
             if (inventory.count(lodestone) === 0) lines.push("§cCarry a lodestone: it can't go up without")
             if (inventory.count(pickaxe) === 0) lines.push("§cCarry a pickaxe: it can't take its lodestone along without")
         }
@@ -715,12 +717,31 @@ module.exports = function quarry(forward_dir, right_dir, { forward, right, botto
         return lines.join("\n")
     }
 
-    /** Where the lodestone and the chests go at the lowest. */
+    /** Only for the drawing: how far above the start the floor at the chests is, at the lowest until you stand there. */
+    const LOWEST_TOP = 4
+    let drawn_top = LOWEST_TOP
+    /** The height you're at, and since when (ms). */
+    let standing = { y: NaN, since: 0 }
+
+    /** While you look at the drawing: gives drawn_top, after setting it to where you stand if that's where the lodestone or the floor at the chests goes. */
+    function follow_top() {
+        if (!Player.getPlayer()) return drawn_top
+        const { y } = vec.player()
+        if (y !== standing.y) standing = { y, since: Time.time() }
+        // (not while you jump or fall by)
+        if (Time.time() - standing.since < STAND_MS) return drawn_top
+        const { f, r } = player_cell()
+        const top = vec.feet_y() - state.start.y
+        if (top >= LOWEST_TOP && (same({ f, r }, START) || (f === -1 && r >= 0 && r < right))) drawn_top = top
+        return drawn_top
+    }
+
+    /** Where the lodestone and the chests go. */
     function storage_boxes() {
-        const up = (cell, y) => center(cell, 0).add(vec(0, y, 0))
+        const up = (cell, y) => center(cell, 0).add(vec(0, drawn_top + y, 0))
         return [
-            { box: vec.box(up(START, 3)), color: 0xAA00FF },
-            { box: vec.box(up({ f: -2, r: 0 }, 4), up({ f: -2, r: right - 1 }, 6)), color: 0x3F76E4 },
+            { box: vec.box(up(START, -1)), color: 0xAA00FF },
+            { box: vec.box(up({ f: -2, r: 0 }, 0), up({ f: -2, r: right - 1 }, 2)), color: 0x3F76E4 },
         ]
     }
 
@@ -734,7 +755,7 @@ module.exports = function quarry(forward_dir, right_dir, { forward, right, botto
             state.start = vec.player().floor().with({ y: vec.feet_y() })
             note_carried()
         }),
-        new ui.Confirm(plan, checks),
+        new ui.Confirm(plan, checks, { follow: chests ? follow_top : null }),
         tasks.job("Quarry", work, { announce: false }),
     )
 }
