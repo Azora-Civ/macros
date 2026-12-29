@@ -5,10 +5,10 @@ const OPEN_TICKS = 60
 /** How long a press gets to open it, and how long use is held for one. */
 const RETRY_TICKS = 15
 const PRESS_TICKS = 2
+/** How far from the middle of the block it stands on it aims: just inside the front of a chest. At its middle, it would look through the one above. */
+const FRONT = 0.6
 /** Ticks to give the server after moving a stack. */
 const MOVE_TICKS = 3
-/** What a double chest opens as. */
-const DOUBLE = "6 Row Chest"
 
 /**
  * Stores stacks in a wall of containers (chests, double chests, barrels, mixed as you like), 3 high. It walks along
@@ -16,7 +16,8 @@ const DOUBLE = "6 Row Chest"
  *
  * It fills them bottom to top, then the next column, and starts at the first one that wasn't full the last time. One
  * that doesn't open is taken for the end of the wall, so there can't be gaps. When what's left doesn't fit it fails,
- * and starts at the first one again the next time.
+ * and starts at the first one again the next time. It opens every block of the wall: a double chest twice when both
+ * halves are in it, as it can't know where the other half is.
  *
  *   tasks.deposit_wall(() => ({ stand: vec(100, 65, -40), facing: NORTH, along: EAST, columns: 16 }), () => slots)
  *
@@ -30,9 +31,7 @@ const DOUBLE = "6 Row Chest"
 module.exports = function deposit_wall(wall, what) {
     /** The first container that may have room: they're counted bottom to top, column by column. */
     let first = 0
-    /** The other halves of double chests: the same container as one it had already. */
-    const halves = new Set()
-    /** The containers that opened. */
+    /** Where a container opened. */
     const found = new Set()
 
     /** Presses use on `pos` until a container opens; whether one did. */
@@ -49,9 +48,20 @@ module.exports = function deposit_wall(wall, what) {
         return true
     }
 
+    /** Whether the open container has room for some of the stack in `slot`. */
+    function has_room(slot) {
+        const inv = inventory.open()
+        const stack = inv.getSlot(slot)
+        return inventory.slots("container").some(i => {
+            const other = inv.getSlot(i)
+            return other.isEmpty() || (String(other.getItemId()) === String(stack.getItemId()) && other.getCount() < other.getMaxCount())
+        })
+    }
+
     /** With a container open: puts in it what fits. */
     function* store() {
         for (const slot of what()) {
+            if (!has_room(slot)) continue
             inventory.open().quick(slot)
             yield* wait.ticks(MOVE_TICKS)
         }
@@ -64,15 +74,13 @@ module.exports = function deposit_wall(wall, what) {
         const next = direction.to_vec(along)
 
         for (let i = first; i < columns * HEIGHT; i++) {
-            if (halves.has(i)) continue
             const front = stand.add(next.scale(Math.floor(i / HEIGHT)))
             // one opened late would stop it from walking
             if ((yield* run_node(new menu.Close())) === Status.FAILURE) return Status.FAILURE
             if ((yield* run_node(new look.Towards(facing, 0, new move.To(front)))) === Status.FAILURE) return Status.FAILURE
-            if (!(yield* open(front.add(ahead).add(vec(0, i % HEIGHT + 0.5, 0))))) break
+            if (!(yield* open(front.add(ahead.scale(FRONT)).add(vec(0, i % HEIGHT + 0.5, 0))))) break
 
             found.add(i)
-            if (menu.type() === DOUBLE) halves.add(i + HEIGHT)
             // (it's open already: this closes it again, also when stopped)
             if ((yield* run_node(new menu.Using(menu.CHESTS, new ActionNode(store)))) === Status.FAILURE) return Status.FAILURE
             first = i
@@ -81,9 +89,8 @@ module.exports = function deposit_wall(wall, what) {
 
         const count = found.size
         first = 0
-        halves.clear()
         found.clear()
         throw new Error(count === 0 ? `no chest at ${help.coordinates(stand.add(ahead).floor())}`
-            : `the storage is full (${count} ${count === 1 ? "chest" : "chests"} found): empty it, or add more`)
+            : `the storage is full (${count} ${count === 1 ? "block" : "blocks"} of chests found): empty it, or add more`)
     })
 }
