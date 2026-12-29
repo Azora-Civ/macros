@@ -1,6 +1,6 @@
 /**
  * Builds one layer of a crop farm: a full floor of farmland, tilled and planted, with skylights spread
- * through it, and a raised back wall. Start standing on the layer's start (placed by you: its lodestone).
+ * through it, a raised back wall, and a border of planks on the other sides. Start standing on the layer's start (placed by you: its lodestone).
  *
  *   tasks.build_crop_layer(WEST, NORTH, { width: 13, depth: 13, seed: "wheat_seeds" })
  *
@@ -10,7 +10,11 @@
  *   ffffffffffsff      and `depth` blocks `col_dir` (here up), the start's row included
  *   fffffsfffffffl
  *                w     and behind the start a column of walls 3 high (from the floor's height up), with
- *                      a row of walls on top of it as long as the floor is wide: the back wall
+ *                      a row of walls on top of it, to the far side of the border: the back wall
+ *
+ * The border is a row of planks (any wood) one above the floor, just outside it, along the three sides
+ * without the back wall. It's open at the start. Only beside the start is there a plank under it, at the
+ * floor's height: from that one it goes up, and then around.
  *
  * A skylight is a closed trapdoor in the top half of its block, with a carpet on it. They're a
  * knight's move and a bit apart (every 13th block of a row, each row 8 further), so that every block is
@@ -22,7 +26,8 @@
  *
  * First it builds the floor, row by row, back and forth: dirt and trapdoors, and on each trapdoor it
  * jumps to lay the carpet under itself. The back wall comes after the first row: from its far end it
- * drops onto the floor, right where the second row begins, and that would trample farmland. Then it walks
+ * drops onto the floor, right where the second row begins, and that would trample farmland. The border
+ * comes after the floor, before the planting, as it drops off its end too. Then it walks
  * the rows back to the start, with the hoe in its main hand and the seeds in its off hand: use
  * tills a block, and then plants it.
  *
@@ -30,7 +35,7 @@
  * you resume it carries on with that step from where the player stands: in the row it was on, or else
  * from that row's beginning. Bridging places a block only where it stops at an edge, and a carpet only
  * where it stands too low for one, so run again from the start it repairs a layer (all but the
- * back wall: with its column there it can't get up, and skips it).
+ * back wall and the border: with their beginning there it can't get up, and skips them).
  *
  * It never sneaks on the start (on a lodestone, that rides the elevator down).
  *
@@ -38,7 +43,7 @@
  * steps' worth as fit in its inventory. What the chest doesn't have either, it names in chat, and
  * it goes on anyway.
  *
- * Needs dirt (rooted or coarse dirt and grass blocks do too, mixed is fine), trapdoors, carpets and walls or fences (of any kind), the seeds, a hoe, and stone for /ctf.
+ * Needs dirt (rooted or coarse dirt and grass blocks do too, mixed is fine), trapdoors, carpets, planks and walls or fences (of any kind), the seeds, a hoe, and stone for /ctf.
  *
  * @param {number} row_dir the way the rows run from the start
  * @param {number} col_dir the way the rows follow each other (at right angles to `row_dir`)
@@ -52,6 +57,7 @@ module.exports = function build_crop_layer(row_dir, col_dir, { width, depth, see
     const trapdoor = item("_trapdoor").plain()
     const carpet = item("_carpet").plain()
     const wall = (wall_kind === "fence" ? item.any(...FENCES) : item("_wall")).plain()
+    const plank = item("_planks").plain()
     const seeds = item(seed).exact().plain()
     const hoe = item.tools.hoe
     const stone = item("stone").exact().plain()
@@ -60,6 +66,7 @@ module.exports = function build_crop_layer(row_dir, col_dir, { width, depth, see
     const TRAPDOOR_SLOT = 2
     const WALL_SLOT = 3
     const CARPET_SLOT = 4
+    const PLANK_SLOT = 5
     const STACK = 64
 
     /** Standing higher than this above the start is standing on a wall (0.5 up). */
@@ -239,25 +246,29 @@ module.exports = function build_crop_layer(row_dir, col_dir, { width, depth, see
         throw new Error("Couldn't get onto the wall behind the start")
     }
 
+    /** Whether the player is dropping onto the end of the front row (off the back wall or the border). */
+    const dropping = (p) => p.c === 0 && p.s === width && p.y > 0.1
+    /** Off what it stands on beside the end of the front row, down onto it: at most 2.5, no damage. Steers until it stands there. */
+    const land = () => [
+        new move.To(center(cell(width, 0))),
+        new move.Steer(center(cell(width, 0)), new ActionNode(function* drop() {
+            const deadline = runner.ticks() + DROP_TICKS
+            while (where().y > 0.1) {
+                if (runner.ticks() > deadline) throw new Error("Didn't land on the front row")
+                yield
+            }
+        })),
+    ]
+
     /** The back wall: the column behind the start, then the row on top of it; then down onto the end of the front row (not farmland yet: it'd trample it). */
     function back_wall() {
-        const path = line(cell(0, -1), cell(width, -1))
+        const end = cell(width + 1, -1) // behind the border's end
+        const path = line(cell(0, -1), end)
         const top = BACK_HEIGHT + ON_WALL
-        const dropping = (p) => p.c === 0 && p.s === width && p.y > 0.1
-        const land = () => [
-            // 2.5 down: no damage. Steering until it stands there
-            new move.To(center(cell(width, 0))),
-            new move.Steer(center(cell(width, 0)), new ActionNode(function* drop() {
-                const deadline = runner.ticks() + DROP_TICKS
-                while (where().y > 0.1) {
-                    if (runner.ticks() > deadline) throw new Error("Didn't land on the front row")
-                    yield
-                }
-            })),
-        ]
         const row = (at) => [
             // from one back: it may hang over the edge
             ...bridge_from(path, at - 1, { block: () => wall, slot: () => WALL_SLOT, post: wall_kind }),
+            new move.To(center(cell(width, -1)), { eps: 0.08 }), // back beside the front row's end
             ...land(),
         ]
         const column = (height) => [
@@ -267,9 +278,10 @@ module.exports = function build_crop_layer(row_dir, col_dir, { width, depth, see
         ]
         return {
             name: "the back wall",
-            needs: { walls: BACK_HEIGHT + 1 + width },
+            outside: true,
+            needs: { walls: BACK_HEIGHT + path.length },
             // on the row, on the column, or dropping off the row's end
-            busy: (p) => p.c === -1 && p.y > ON_WALL && (p.y > top ? p.s >= 0 && p.s <= width : p.s === 0) || dropping(p),
+            busy: (p) => p.c === -1 && p.y > ON_WALL && (p.y > top ? p.s >= 0 && p.s <= end.s : p.s === 0) || dropping(p),
             rest: (p) => dropping(p) ? land() : p.y > top ? row(p.s) : column(BACK_HEIGHT - Math.floor(p.y)),
             // hanging over the back edge, or half on the first wall: along the edge past the start, then onto the floor
             leave: (p) => p.c === -1 && p.y > -0.2 && p.y < 0.7 && (p.s === 0 || p.s === 1)
@@ -282,6 +294,49 @@ module.exports = function build_crop_layer(row_dir, col_dir, { width, depth, see
         }
     }
 
+    // ---- The border ----
+
+    /** The border's cells, in the order they're built: from beside the start around to beside the end of the front row. */
+    const ring = [
+        ...line(cell(0, 1), cell(0, depth)),
+        ...line(cell(0, depth), cell(width + 1, depth)).slice(1),
+        ...line(cell(width + 1, depth), cell(width + 1, 0)).slice(1),
+    ]
+    /** The floor's block beside the border's first one. */
+    const RING_FROM = cell(1, 1)
+
+    /** The border: a plank at the floor's height, one on top of it, and from there around the floor; then down onto the end of the front row (before the planting: it'd trample it). */
+    function border() {
+        const planks = (path, k) => bridge_from(path, k, { block: () => plank, slot: () => PLANK_SLOT, thin: true })
+        const around = (k) => [...planks(ring, k), ...land()]
+        // the first plank may be there already: then it just walks onto it
+        const up = () => [
+            ...planks([RING_FROM, ring[0]], 0),
+            new build.Pillar(1, plank, { slot: PLANK_SLOT }),
+            ...around(0),
+        ]
+        const index = (p) => ring.findIndex(q => same(q, p))
+        const on_top = (p) => p.y > 0.7 && index(p) >= 0
+        const on_first = (p) => p.y > -0.2 && p.y <= 0.7 && same(p, ring[0])
+        /** Hanging over the floor's edge where the first plank goes: a plank at foot height there keeps it from getting there. */
+        const over_side = () => center(RING_FROM).add(direction.to_vec(row_dir).scale(-0.5 - HANG))
+        return {
+            name: "the border",
+            outside: true,
+            needs: { planks: ring.length + 1 },
+            busy: (p) => on_top(p) || on_first(p) || dropping(p),
+            // around from one back: it may hang over the edge
+            rest: (p) => dropping(p) ? land() : on_top(p) ? around(index(p) - 1) : up(),
+            leave: (p) => !on_layer(p) ? null : p.s === 0 ? [walk(cell(1, 0))] : [],
+            all: () => [new ActionNode(function* border() {
+                if ((yield* run_node(walk(RING_FROM))) === Status.FAILURE) throw new Error("Couldn't walk to where the border begins")
+                if ((yield* run_node(sneak_to(over_side(), 0.05))) === Status.SUCCESS) return yield* run_node(new SequenceNode(...up()))
+                logger.info("§eCouldn't step over the floor's edge beside the start: taking the border as built already")
+                return yield* run_node(walk(RING_FROM))
+            })],
+        }
+    }
+
     const back = back_wall()
     const rows = Array.from({ length: depth }, (_, c) => c)
     const [first_row, ...other_rows] = rows.map(floor)
@@ -289,6 +344,7 @@ module.exports = function build_crop_layer(row_dir, col_dir, { width, depth, see
         first_row,
         back, // ends where the second row begins
         ...other_rows,
+        border(), // before the planting: it ends dropping onto the front row
         ...rows.map(planting).reverse(), // from where the last row ends, back to the start
         {
             name: "the walk back to the start",
@@ -308,6 +364,7 @@ module.exports = function build_crop_layer(row_dir, col_dir, { width, depth, see
         trapdoors: { item: trapdoor, name: "Trapdoors", placed: true },
         carpets: { item: carpet, name: "Carpets", placed: true },
         walls: { item: wall, name: wall_kind === "fence" ? "Fences" : "Wall blocks", placed: true },
+        planks: { item: plank, name: "Planks", placed: true },
         seeds: { item: seeds, name: seed[0].toUpperCase() + seed.slice(1).replace(/_/g, " "), placed: false },
         hoe: { item: hoe, name: "Hoe", placed: false },
         stone: { item: stone, name: "Stone (for /ctf)", placed: false },
@@ -335,13 +392,18 @@ module.exports = function build_crop_layer(row_dir, col_dir, { width, depth, see
         return lines
     }
 
-    /** What it will build: the floor, the skylights, the back wall, and the chest. */
+    /** What it will build: the floor, the skylights, the back wall, the border, and the chest. */
     function plan() {
         const boxes = [{ box: vec.box(block(cell(1, 0), -1), block(cell(width, depth - 1), 0)), color: 0xFFFF00 }]
         for (const p of rows.flatMap(row_cells).filter(skylight)) boxes.push({ box: vec.box(block(p, -1)), color: 0x55AAFF })
         const GRAY = 0xAAAAAA
         boxes.push({ box: vec.box(block(cell(0, -1), -1), block(cell(0, -1), BACK_HEIGHT - 1)), color: GRAY })
-        boxes.push({ box: vec.box(block(cell(0, -1), BACK_HEIGHT - 1), block(cell(width, -1), BACK_HEIGHT - 1)), color: GRAY })
+        boxes.push({ box: vec.box(block(cell(0, -1), BACK_HEIGHT - 1), block(cell(width + 1, -1), BACK_HEIGHT - 1)), color: GRAY })
+        const ORANGE = 0xFF8800
+        boxes.push({ box: vec.box(block(ring[0], -1)), color: ORANGE })
+        boxes.push({ box: vec.box(block(ring[0]), block(cell(0, depth))), color: ORANGE })
+        boxes.push({ box: vec.box(block(cell(0, depth)), block(cell(width + 1, depth))), color: ORANGE })
+        boxes.push({ box: vec.box(block(cell(width + 1, depth)), block(cell(width + 1, 0))), color: ORANGE })
         if (chest) boxes.push({ box: vec.box(block(CHEST)), color: 0x00FF00 })
         return { boxes }
     }
@@ -396,9 +458,9 @@ module.exports = function build_crop_layer(row_dir, col_dir, { width, depth, see
     /** The nodes of the step chosen by choose, then marking it done. */
     let chosen = null
 
-    /** A step's busy and leave, for a player on the layer (the back wall's are its own: it's outside it). */
-    const in_middle = (step, p) => (step === back || on_layer(p)) && step.busy(p)
-    const way_out = (step, p) => step === back || on_layer(p) ? step.leave(p) : null
+    /** A step's busy and leave, for a player on the layer (an `outside` step, the back wall or the border, checks that itself). */
+    const in_middle = (step, p) => (step.outside || on_layer(p)) && step.busy(p)
+    const way_out = (step, p) => step.outside || on_layer(p) ? step.leave(p) : null
 
     /** The step it's on, from the player's position. Fails (asking for help, through the job) when it can't get to it from there. */
     function choose() {
@@ -441,7 +503,7 @@ module.exports = function build_crop_layer(row_dir, col_dir, { width, depth, see
     return new SequenceNode(
         new move.Here(),
         new ActionNode(() => { state.start = vec.player().floor().with({ y: vec.feet_y() }) }),
-        new ui.Confirm(plan, () => [...requirements(), "§eThe crop layer goes in the yellow box, the trapdoors in the blue ones, the back wall in the gray ones."
+        new ui.Confirm(plan, () => [...requirements(), "§eThe crop layer goes in the yellow box, the trapdoors in the blue ones, the back wall in the gray ones, the planks border in the orange ones."
             + `${chest ? " The supply chest goes in the green box." : ""}`
             + "\n§ePress the key to build, hold it to cancel."].join("\n")),
         tasks.job("Crop layer", work, { announce: false }),
