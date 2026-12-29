@@ -23,13 +23,14 @@
  *
  * @param {number} forward_dir
  * @param {number} right_dir at right angles to `forward_dir`
- * @param {{ forward: number, right: number, bottom: number, tool?: "pickaxe" | "shovel", drop_junk?: boolean }} options
+ * @param {{ forward: number, right: number, bottom: number, tool?: "pickaxe" | "shovel", enchant?: "fortune" | "silk_touch", drop_junk?: boolean }} options
+ *   enchant: tools with this go first (default silk_touch);
  *   drop_junk: throw the junk away when the inventory fills up (default true)
  */
-module.exports = function quarry(forward_dir, right_dir, { forward, right, bottom, tool: kind = "pickaxe", drop_junk = true }) {
-    // most Efficiency first, then the most worn
+module.exports = function quarry(forward_dir, right_dir, { forward, right, bottom, tool: kind = "pickaxe", enchant = "silk_touch", drop_junk = true }) {
+    // the enchantment asked for first, then the most Efficiency, the best material, and the most worn
     const tool = item(`_${kind}`).compacted(false).durability(10)
-        .prefer(item.by.enchant("efficiency"), item.by.durability.lowest)
+        .prefer(item.by.enchant(enchant), item.by.enchant("efficiency"), item.by.tier, item.by.durability.lowest)
     /** What it fills holes with, the first ones first; then any other junk. */
     const FILL_FIRST = [["calcite"], ["stone"], ["granite", "diorite", "andesite"], ["cobblestone"], ["deepslate", "cobbled_deepslate"]]
     /** Thrown away, but for a few stacks to fill holes with: all full blocks. */
@@ -417,7 +418,7 @@ module.exports = function quarry(forward_dir, right_dir, { forward, right, botto
     function checks() {
         const lines = [
             `§6Quarry §7(${forward} ${direction.compass(forward_dir)}, ${right} ${direction.compass(right_dir)}, y ${state.start.y} to ${bottom})`,
-            `§e${kind === "shovel" ? "Shovels" : "Pickaxes"}: §f${inventory.find(tool).length}`,
+            `§e${kind === "shovel" ? "Shovels" : "Pickaxes"}: §f${inventory.find(tool).length} §7(${inventory.find(tool.enchant(enchant)).length} with ${enchant === "fortune" ? "Fortune" : "Silk Touch"}, used first)`,
             `§eFood: §f${inventory.count(item.food)}`,
             `§eGravel or sand: §f${inventory.count(falling)}`,
             `§eTorches: §f${inventory.count(torch)}`,

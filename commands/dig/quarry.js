@@ -11,7 +11,8 @@ const NETHER_BOTTOM = 5
 module.exports = {
     help: "Digs out a rectangle, layer by layer, down to a height. "
         + "Stand in a corner of it, in a hole 2 deep: it starts with the layer you stand in, so you can also go on with "
-        + "an old quarry. Hold a pickaxe or a shovel: it uses all of that kind you carry. "
+        + "an old quarry. Hold a pickaxe or a shovel: it uses all of that kind you carry, "
+        + "the ones with Fortune first if the one you hold has it, otherwise the ones with Silk Touch. "
         + "Shows the outline and what you carry, and pauses first.",
     usage: [
         ["<forward> <right> [bottom=-59] [junk=drop]", "sizes in blocks, the one you stand on included, from the way you look; "
@@ -38,13 +39,15 @@ module.exports = {
         const junk = String(arg("junk", "drop"))
         if (!JUNK.includes(junk)) throw new Error(`junk must be ${JUNK.join(" or ")}, not ${junk}`)
 
-        const kind = /_(pickaxe|shovel)$/.exec(String(player.getMainHand().getItemId()))
+        const held = player.getMainHand()
+        const kind = /_(pickaxe|shovel)$/.exec(String(held.getItemId()))
         if (!kind) throw new Error("hold a pickaxe or a shovel")
 
         const ahead = direction.of_player()
         const aside = direction.right(ahead)
         return tasks.quarry(forward < 0 ? direction.back(ahead) : ahead, right < 0 ? direction.back(aside) : aside, {
-            forward: Math.abs(forward), right: Math.abs(right), bottom, tool: kind[1], drop_junk: junk === "drop",
+            forward: Math.abs(forward), right: Math.abs(right), bottom, tool: kind[1],
+            enchant: item.by.enchant("fortune")(held) > 0 ? "fortune" : "silk_touch", drop_junk: junk === "drop",
         })
     },
 }
